@@ -1,0 +1,2354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>You're Bluffing! - Online Multiplayer</title>
+<script src="/socket.io/socket.io.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Patrick+Hand&family=Fredoka+One&display=swap');
+
+  *{margin:0;padding:0;box-sizing:border-box;}
+
+  body{
+    font-family:'Patrick Hand',cursive;
+    background:#2d5a1b;
+    background-image:radial-gradient(ellipse at center,#3a6e24 0%,#1e4010 100%);
+    min-height:100vh;color:#3e2c1a;
+    overflow:hidden;user-select:none;-webkit-user-select:none;
+  }
+
+  /* ==================== SCREENS ==================== */
+  .screen{display:none;width:100%;height:100vh;}
+  .screen.active{display:flex;}
+
+  /* ==================== MENU ==================== */
+  #menu-screen{
+    flex-direction:column;align-items:center;justify-content:center;
+    text-align:center;padding:20px;overflow-y:auto;
+  }
+  .menu-barn{
+    background:linear-gradient(180deg,#6B1C00 0%,#8B2500 30%,#A0522D 70%,#8B4513 100%);
+    border:5px solid #3d1a00;border-radius:12px;padding:40px 50px;position:relative;
+    box-shadow:0 10px 40px rgba(0,0,0,0.5),inset 0 2px 0 rgba(255,255,255,0.1);
+    max-width:520px;width:92%;
+  }
+  .menu-barn::before{
+    content:'';position:absolute;top:-45px;left:50%;transform:translateX(-50%);
+    width:0;height:0;border-left:170px solid transparent;border-right:170px solid transparent;
+    border-bottom:45px solid #6B1C00;filter:drop-shadow(0 -3px 3px rgba(0,0,0,0.3));
+  }
+  .menu-barn h1{font-family:'Fredoka One',cursive;font-size:2.6em;color:#FFD700;text-shadow:3px 3px 0 #3d1a00,0 0 20px rgba(255,215,0,0.3);margin-bottom:5px;line-height:1.1;}
+  .menu-barn .version{font-size:1.1em;color:#DEB887;margin-bottom:15px;}
+  .menu-barn .subtitle{font-size:1.15em;color:#FAEBD7;margin-bottom:25px;line-height:1.5;}
+  .menu-animals{font-size:2.2em;margin-bottom:15px;animation:bounce 2s infinite;}
+  @keyframes bounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+
+  /* ==================== SETUP SCREEN ==================== */
+  #setup-screen{
+    flex-direction:column;align-items:center;justify-content:center;
+    text-align:center;padding:20px;overflow-y:auto;
+  }
+  .setup-panel{
+    background:linear-gradient(180deg,#3a2510,#2a1a08);
+    border:4px solid #FFD700;border-radius:16px;padding:25px;
+    max-width:500px;width:92%;box-shadow:0 0 40px rgba(255,215,0,0.2);
+  }
+  .setup-panel h2{font-family:'Fredoka One',cursive;color:#FFD700;font-size:1.6em;margin-bottom:15px;text-shadow:2px 2px 0 #3d1a00;}
+  .setup-field{margin:12px 0;text-align:left;}
+  .setup-field label{font-family:'Fredoka One',cursive;color:#DEB887;font-size:0.95em;display:block;margin-bottom:5px;}
+  .setup-input{
+    width:100%;padding:10px 14px;font-family:'Patrick Hand',cursive;font-size:1.1em;
+    border:3px solid #8B6914;border-radius:8px;background:#FAEBD7;color:#3d1a00;
+    outline:none;transition:border-color 0.3s;
+  }
+  .setup-input:focus{border-color:#FFD700;box-shadow:0 0 10px rgba(255,215,0,0.3);}
+  .avatar-grid{
+    display:flex;flex-wrap:wrap;gap:6px;justify-content:center;
+    max-height:180px;overflow-y:auto;padding:5px;
+  }
+  .avatar-option{
+    font-size:1.8em;padding:6px;border:3px solid transparent;border-radius:10px;
+    cursor:pointer;transition:all 0.2s;background:rgba(255,255,255,0.05);
+  }
+  .avatar-option:hover{background:rgba(255,215,0,0.15);transform:scale(1.1);}
+  .avatar-option.selected{border-color:#FFD700;background:rgba(255,215,0,0.25);box-shadow:0 0 12px rgba(255,215,0,0.4);}
+  .color-grid{
+    display:flex;flex-wrap:wrap;gap:8px;justify-content:center;padding:5px;
+  }
+  .color-option{
+    width:36px;height:36px;border-radius:50%;border:3px solid transparent;
+    cursor:pointer;transition:all 0.2s;
+  }
+  .color-option:hover{transform:scale(1.15);box-shadow:0 0 10px rgba(255,255,255,0.3);}
+  .color-option.selected{border-color:#fff;box-shadow:0 0 15px rgba(255,255,255,0.5);transform:scale(1.15);}
+  .setup-preview{
+    margin:15px 0;padding:12px;background:rgba(0,0,0,0.3);border-radius:10px;
+    border:2px solid rgba(139,105,20,0.4);
+  }
+  .setup-preview-title{font-family:'Fredoka One',cursive;color:#8B6914;font-size:0.8em;margin-bottom:5px;}
+  .setup-preview-player{
+    display:flex;align-items:center;gap:8px;justify-content:center;
+    font-family:'Fredoka One',cursive;font-size:1.2em;
+  }
+
+  /* ==================== LOBBY ==================== */
+  #lobby-screen{
+    flex-direction:column;align-items:center;justify-content:center;
+    text-align:center;padding:20px;overflow-y:auto;
+  }
+  .lobby-panel{
+    background:linear-gradient(180deg,#3a2510,#2a1a08);
+    border:4px solid #FFD700;border-radius:16px;padding:25px;
+    max-width:550px;width:92%;box-shadow:0 0 40px rgba(255,215,0,0.2);
+  }
+  .lobby-panel h2{font-family:'Fredoka One',cursive;color:#FFD700;font-size:1.5em;margin-bottom:8px;text-shadow:2px 2px 0 #3d1a00;}
+  .room-code{
+    font-family:'Fredoka One',cursive;font-size:2em;color:#FFD700;
+    background:rgba(0,0,0,0.4);padding:8px 20px;border-radius:10px;
+    border:2px solid #8B6914;display:inline-block;margin:10px 0;
+    letter-spacing:4px;cursor:pointer;transition:all 0.2s;
+  }
+  .room-code:hover{background:rgba(255,215,0,0.15);}
+  .room-code-hint{font-size:0.7em;color:#8B6914;margin-bottom:10px;}
+  .lobby-players{margin:15px 0;}
+  .lobby-player{
+    display:flex;align-items:center;gap:8px;padding:8px 12px;
+    margin:4px 0;background:rgba(255,255,255,0.05);border-radius:8px;
+    border:2px solid rgba(255,215,0,0.1);transition:all 0.3s;
+  }
+  .lobby-player.is-ready{border-color:rgba(46,204,113,0.5);background:rgba(46,204,113,0.1);}
+  .lobby-player.is-host{border-color:rgba(255,215,0,0.4);}
+  .lobby-player .lp-avatar{font-size:1.5em;}
+  .lobby-player .lp-name{font-family:'Fredoka One',cursive;font-size:0.95em;flex:1;text-align:left;}
+  .lobby-player .lp-badge{font-family:'Fredoka One',cursive;font-size:0.7em;padding:2px 8px;border-radius:6px;}
+  .lp-badge.host-badge{background:rgba(255,215,0,0.2);color:#FFD700;border:1px solid rgba(255,215,0,0.4);}
+  .lp-badge.ready-badge{background:rgba(46,204,113,0.2);color:#2ecc71;border:1px solid rgba(46,204,113,0.4);}
+  .lp-badge.ai-badge{background:rgba(155,89,182,0.2);color:#bb8fce;border:1px solid rgba(155,89,182,0.4);}
+  .lp-badge.waiting-badge{background:rgba(243,156,18,0.2);color:#f39c12;border:1px solid rgba(243,156,18,0.4);}
+  .lobby-settings{
+    margin:12px 0;padding:10px;background:rgba(0,0,0,0.2);border-radius:8px;
+    border:1px solid rgba(139,105,20,0.3);text-align:left;
+  }
+  .lobby-settings-title{font-family:'Fredoka One',cursive;color:#8B6914;font-size:0.8em;margin-bottom:6px;}
+  .lobby-setting{display:flex;align-items:center;justify-content:space-between;margin:4px 0;color:#DEB887;font-size:0.9em;}
+  .lobby-actions{margin-top:15px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap;}
+
+  /* ==================== BUTTONS ==================== */
+  .btn{
+    font-family:'Fredoka One',cursive;font-size:1.1em;padding:9px 24px;
+    border:3px solid #3d1a00;border-radius:10px;cursor:pointer;transition:all 0.2s;
+    display:inline-block;margin:4px;text-shadow:0 1px 2px rgba(0,0,0,0.2);
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  .btn:hover{transform:translateY(-2px);box-shadow:0 5px 15px rgba(0,0,0,0.3);}
+  .btn:active{transform:translateY(0);}
+  .btn:disabled{opacity:0.35;cursor:not-allowed;transform:none!important;box-shadow:none!important;filter:grayscale(0.5);}
+  .btn-primary{background:linear-gradient(180deg,#FFD700,#e6a800);color:#3d1a00;}
+  .btn-secondary{background:linear-gradient(180deg,#c4a46c,#a68b5b);color:#fff;font-size:0.95em;padding:7px 16px;}
+  .btn-success{background:linear-gradient(180deg,#2ecc71,#1fa855);color:#fff;}
+  .btn-danger{background:linear-gradient(180deg,#e74c3c,#c0392b);color:#fff;}
+  .btn-bid{background:linear-gradient(180deg,#f0c040,#d4a520);color:#3d1a00;font-size:0.9em;padding:6px 9px;min-width:46px;border-color:#8B6914;}
+  .btn-bid:hover:not(:disabled){background:linear-gradient(180deg,#ffe066,#f0c040);}
+  .btn-lock{background:linear-gradient(180deg,#e74c3c,#c0392b);color:#fff;font-size:1.05em;padding:9px 26px;border-color:#922b21;animation:lockPulse 1.5s infinite;}
+  .btn-lock:hover:not(:disabled){background:linear-gradient(180deg,#ff6b5b,#e74c3c);}
+  @keyframes lockPulse{0%,100%{box-shadow:0 0 8px rgba(231,76,60,0.4)}50%{box-shadow:0 0 20px rgba(231,76,60,0.8)}}
+  .btn-lock:disabled{animation:none;}
+  .btn-counter{background:linear-gradient(180deg,#9b59b6,#8e44ad);color:#fff;font-size:0.95em;padding:8px 20px;border-color:#6c3483;}
+  .btn-counter:hover:not(:disabled){background:linear-gradient(180deg,#af7ac5,#9b59b6);}
+  .btn-earn{background:linear-gradient(180deg,#2ecc71,#1fa855);color:#fff;font-size:0.95em;padding:8px 20px;border-color:#1a8a45;}
+  .btn-earn:hover:not(:disabled){background:linear-gradient(180deg,#58d68d,#2ecc71);}
+  .menu-select{font-family:'Patrick Hand',cursive;font-size:1.1em;padding:5px 12px;border-radius:6px;border:2px solid #3d1a00;background:#FAEBD7;color:#3d1a00;}
+
+  /* ==================== HELP ==================== */
+  .help-overlay{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.8);display:flex;align-items:center;justify-content:center;z-index:2000;backdrop-filter:blur(4px);animation:fadeIn 0.3s ease;}
+  .help-panel{background:linear-gradient(180deg,#3a2510,#2a1a08);border:4px solid #FFD700;border-radius:16px;padding:25px;max-width:520px;width:92%;max-height:85vh;overflow-y:auto;color:#DEB887;box-shadow:0 0 40px rgba(255,215,0,0.3);}
+  .help-panel h2{font-family:'Fredoka One',cursive;color:#FFD700;font-size:1.6em;margin-bottom:12px;text-shadow:2px 2px 0 #3d1a00;}
+  .help-panel h3{font-family:'Fredoka One',cursive;color:#FFD700;font-size:1.05em;margin:12px 0 6px;}
+  .help-panel p,.help-panel li{font-size:0.95em;line-height:1.6;margin-bottom:6px;}
+  .help-panel ul{padding-left:20px;}
+
+  /* ==================== GAME SCREEN ==================== */
+  #game-screen{position:relative;}
+  .game-layout{display:flex;width:100%;height:100%;}
+  .game-table-wrapper{flex:1;height:100%;position:relative;min-width:0;}
+
+  .game-table{
+    position:relative;width:100%;height:100%;
+    background:radial-gradient(ellipse at center,#2a6b18 0%,#1a4a0e 60%,#0f3008 100%);
+    border:8px solid #5a3a1a;
+    box-shadow:inset 0 0 80px rgba(0,0,0,0.4),0 0 0 3px #3d2510,0 0 0 6px #7a5230;
+    overflow:hidden;
+  }
+  .game-table::before{content:'';position:absolute;top:0;left:0;right:0;bottom:0;background:repeating-conic-gradient(rgba(255,255,255,0.008) 0deg,transparent 3deg,transparent 10deg);pointer-events:none;}
+
+  /* ==================== HISTORY PANEL ==================== */
+  .history-panel{
+    width:220px;height:100%;
+    background:linear-gradient(180deg,rgba(40,25,10,0.98),rgba(25,15,5,0.98));
+    border-left:3px solid #8B6914;display:flex;flex-direction:column;flex-shrink:0;z-index:60;
+  }
+  .history-header{padding:8px 10px;background:linear-gradient(180deg,rgba(139,105,20,0.4),rgba(139,105,20,0.1));border-bottom:2px solid #8B6914;display:flex;align-items:center;justify-content:space-between;}
+  .history-header h3{font-family:'Fredoka One',cursive;color:#FFD700;font-size:0.9em;margin:0;}
+  .history-close-btn{display:none;font-family:'Fredoka One',cursive;font-size:1em;color:#FFD700;background:none;border:none;cursor:pointer;padding:0 4px;}
+  .history-scores{padding:6px 8px;border-bottom:2px solid rgba(139,105,20,0.3);background:rgba(0,0,0,0.2);}
+  .history-scores-title{font-family:'Fredoka One',cursive;font-size:0.7em;color:#8B6914;text-transform:uppercase;letter-spacing:1px;margin-bottom:3px;}
+  .history-score-entry{display:flex;align-items:center;gap:4px;padding:2px 0;font-size:0.78em;color:#DEB887;border-bottom:1px solid rgba(255,255,255,0.04);}
+  .history-score-entry:last-child{border-bottom:none;}
+  .history-score-entry .hs-rank{font-family:'Fredoka One',cursive;font-size:0.7em;width:16px;text-align:center;flex-shrink:0;}
+  .history-score-entry .hs-avatar{font-size:1em;flex-shrink:0;}
+  .history-score-entry .hs-name{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:'Fredoka One',cursive;font-size:0.75em;}
+  .history-score-entry .hs-pts{flex-shrink:0;font-family:'Fredoka One',cursive;font-size:0.75em;background:rgba(46,204,113,0.15);padding:1px 5px;border-radius:8px;}
+  .history-log-title{padding:5px 8px 3px;font-family:'Fredoka One',cursive;font-size:0.7em;color:#8B6914;text-transform:uppercase;letter-spacing:1px;border-bottom:1px solid rgba(139,105,20,0.2);}
+  .history-log{flex:1;overflow-y:auto;padding:4px 6px;}
+  .history-log-entry{padding:3px 5px;margin-bottom:2px;font-size:0.73em;color:#bbb;border-left:3px solid rgba(139,105,20,0.3);padding-left:7px;line-height:1.35;word-wrap:break-word;animation:logSlideIn 0.3s ease;}
+  .history-log-entry.log-highlight{border-left-color:#FFD700;color:#FFD700;background:rgba(255,215,0,0.05);}
+  .history-log-entry.log-donkey{border-left-color:#f39c12;color:#f39c12;background:rgba(230,126,34,0.08);}
+  .history-log-entry.log-trade{border-left-color:#2ecc71;color:#a8e6cf;}
+  .history-log-entry.log-auction{border-left-color:#3498db;color:#87ceeb;}
+  .history-log-entry.log-set{border-left-color:#e74c3c;color:#f1a9a0;background:rgba(231,76,60,0.06);}
+  .history-log-entry .log-turn-num{font-family:'Fredoka One',cursive;font-size:0.65em;color:#8B6914;margin-right:3px;}
+  @keyframes logSlideIn{from{transform:translateX(15px);opacity:0}to{transform:translateX(0);opacity:1}}
+  .history-toggle-btn{display:none;position:fixed;right:6px;bottom:6px;z-index:200;font-family:'Fredoka One',cursive;font-size:0.8em;background:linear-gradient(180deg,rgba(139,105,20,0.9),rgba(100,75,15,0.9));color:#FFD700;border:2px solid #FFD700;border-radius:10px;padding:5px 12px;cursor:pointer;box-shadow:0 3px 10px rgba(0,0,0,0.4);}
+
+  /* ==================== TOP BAR ==================== */
+  .top-bar{
+    position:absolute;top:0;left:0;right:0;height:36px;
+    background:linear-gradient(180deg,rgba(40,25,10,0.95),rgba(30,18,6,0.85));
+    border-bottom:2px solid #8B6914;display:flex;align-items:center;
+    justify-content:space-between;padding:0 10px;z-index:50;
+  }
+  .top-bar-left{display:flex;align-items:center;gap:6px;flex-wrap:nowrap;overflow:hidden;}
+  .top-bar-round{font-family:'Fredoka One',cursive;color:#FFD700;font-size:0.8em;white-space:nowrap;}
+  .deck-progress{display:flex;align-items:center;gap:4px;}
+  .deck-bar{width:55px;height:7px;background:rgba(0,0,0,0.4);border-radius:4px;overflow:hidden;}
+  .deck-bar-fill{height:100%;background:linear-gradient(90deg,#e74c3c,#FFD700,#2ecc71);border-radius:4px;transition:width 0.5s ease;}
+  .deck-count{font-family:'Fredoka One',cursive;color:#DEB887;font-size:0.65em;white-space:nowrap;}
+  .donkey-tracker,.families-tracker{display:flex;align-items:center;gap:2px;font-family:'Fredoka One',cursive;font-size:0.65em;color:#DEB887;background:rgba(0,0,0,0.3);padding:2px 5px;border-radius:6px;border:1px solid rgba(139,105,20,0.4);white-space:nowrap;}
+  .donkey-tracker .dt-count{color:#f39c12;}
+  .families-tracker .ft-count{color:#2ecc71;}
+  .families-tracker.all-complete{border-color:#FFD700;background:rgba(255,215,0,0.15);}
+  .families-tracker.all-complete .ft-count{color:#FFD700;}
+  .phase-badge{font-family:'Fredoka One',cursive;font-size:0.6em;padding:2px 5px;border-radius:6px;white-space:nowrap;}
+  .phase-badge.phase-normal{background:rgba(46,204,113,0.2);color:#2ecc71;border:1px solid rgba(46,204,113,0.4);}
+  .phase-badge.phase-tradeonly{background:rgba(231,76,60,0.2);color:#e74c3c;border:1px solid rgba(231,76,60,0.4);animation:phasePulse 2s infinite;}
+  @keyframes phasePulse{0%,100%{opacity:1}50%{opacity:0.6}}
+  .top-bar-right{display:flex;align-items:center;gap:6px;}
+  .help-btn{font-family:'Fredoka One',cursive;font-size:0.75em;background:rgba(255,215,0,0.2);color:#FFD700;border:2px solid #8B6914;border-radius:50%;width:26px;height:26px;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:all 0.2s;}
+  .help-btn:hover{background:rgba(255,215,0,0.4);}
+
+  /* ==================== PLAYER SEATS ==================== */
+  .player-seat{
+    position:absolute;
+    background:linear-gradient(180deg,#3a2510,#2a1a08);
+    border:3px solid #5a4020;border-radius:12px;
+    padding:6px 8px;min-width:130px;max-width:175px;
+    box-shadow:0 4px 15px rgba(0,0,0,0.4);
+    transition:all 0.4s ease,border-color 0.3s,box-shadow 0.3s;
+    z-index:10;overflow:visible;
+  }
+  .player-seat.active-turn{animation:glowPulse 2s infinite;}
+  @keyframes glowPulse{0%,100%{box-shadow:0 0 12px var(--pc,rgba(255,215,0,0.4)),0 4px 15px rgba(0,0,0,0.4)}50%{box-shadow:0 0 28px var(--pc,rgba(255,215,0,0.7)),0 4px 15px rgba(0,0,0,0.4)}}
+  .player-seat.is-me{background:linear-gradient(180deg,#4a3520,#3a2510);}
+  .player-seat.has-highest-bid{animation:highBidGlow 1s infinite;}
+  @keyframes highBidGlow{0%,100%{box-shadow:0 0 10px var(--pc,rgba(243,156,18,0.5)),0 4px 15px rgba(0,0,0,0.4)}50%{box-shadow:0 0 28px var(--pc,rgba(243,156,18,0.9)),0 4px 15px rgba(0,0,0,0.4)}}
+  .seat-header{display:flex;align-items:center;gap:4px;margin-bottom:3px;overflow:hidden;}
+  .seat-avatar{font-size:1.3em;flex-shrink:0;}
+  .seat-name{font-family:'Fredoka One',cursive;font-size:0.8em;text-shadow:1px 1px 2px rgba(0,0,0,0.5);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0;}
+  .seat-money{flex-shrink:0;background:linear-gradient(180deg,#c8930a,#9a7008);color:#fff;padding:1px 6px;border-radius:10px;font-family:'Fredoka One',cursive;font-size:0.75em;white-space:nowrap;text-shadow:1px 1px 2px rgba(0,0,0,0.5);border:1px solid #e6b800;}
+  .seat-money-hidden{flex-shrink:0;font-family:'Fredoka One',cursive;font-size:0.7em;color:rgba(255,255,255,0.3);white-space:nowrap;}
+  .seat-animals{display:flex;flex-wrap:wrap;gap:2px;min-height:20px;overflow:hidden;}
+  .animal-chip{background:rgba(255,255,255,0.08);border:2px solid rgba(255,215,0,0.2);border-radius:5px;padding:0 3px;font-size:0.8em;display:flex;align-items:center;gap:1px;transition:all 0.3s;}
+  .animal-chip.complete-set{background:rgba(255,215,0,0.25);border-color:#FFD700;box-shadow:0 0 8px rgba(255,215,0,0.4);animation:completeGlow 1.5s infinite;}
+  @keyframes completeGlow{0%,100%{box-shadow:0 0 5px rgba(255,215,0,0.3)}50%{box-shadow:0 0 12px rgba(255,215,0,0.6)}}
+  .animal-chip-count{font-family:'Fredoka One',cursive;font-size:0.65em;background:#8B6914;color:#fff;border-radius:50%;width:14px;height:14px;display:flex;align-items:center;justify-content:center;}
+  .no-animals{color:rgba(255,255,255,0.25);font-size:0.75em;}
+  .seat-score{display:flex;align-items:center;gap:3px;margin-top:2px;overflow:hidden;white-space:nowrap;}
+  .seat-score .score-pts{font-family:'Fredoka One',cursive;font-size:0.7em;color:#2ecc71;background:rgba(46,204,113,0.15);padding:1px 5px;border-radius:6px;}
+  .seat-score .score-label{font-size:0.65em;color:#aaa;}
+  .highest-bid-tag{display:inline-flex;align-items:center;gap:2px;margin-top:2px;color:#fff;font-family:'Fredoka One',cursive;font-size:0.7em;padding:2px 6px;border-radius:6px;animation:popIn 0.3s cubic-bezier(0.68,-0.55,0.265,1.55);white-space:nowrap;box-shadow:0 2px 5px rgba(0,0,0,0.3);}
+  .bid-bubble{position:absolute;top:-8px;right:-5px;color:white;font-family:'Fredoka One',cursive;font-size:0.7em;padding:2px 7px;border-radius:10px;box-shadow:0 2px 6px rgba(0,0,0,0.4);z-index:20;animation:popIn 0.3s cubic-bezier(0.68,-0.55,0.265,1.55);border:2px solid #fff;white-space:nowrap;}
+  .bid-bubble.pass-bubble{background:linear-gradient(180deg,#7f8c8d,#606c6e);}
+  .bid-bubble.bid-amount-bubble{background:linear-gradient(180deg,#e67e22,#d35400);}
+  @keyframes popIn{from{transform:scale(0)}to{transform:scale(1)}}
+  .turn-indicator{position:absolute;bottom:-6px;left:50%;transform:translateX(-50%);font-size:0.6em;padding:1px 7px;border-radius:6px;font-family:'Fredoka One',cursive;white-space:nowrap;box-shadow:0 2px 5px rgba(0,0,0,0.3);}
+  .coin-fly{position:fixed;font-size:1.5em;z-index:9999;pointer-events:none;}
+
+  /* ==================== CENTER BOARD ==================== */
+  .center-board{
+    position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+    width:46%;max-width:380px;min-height:160px;max-height:72vh;
+    background:radial-gradient(ellipse at center,rgba(60,40,15,0.97),rgba(40,25,10,0.97));
+    border:3px solid #8B6914;border-radius:14px;padding:10px;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    box-shadow:0 5px 20px rgba(0,0,0,0.5),inset 0 0 25px rgba(0,0,0,0.3);
+    z-index:5;text-align:center;overflow-y:auto;overflow-x:hidden;
+  }
+  .center-title{font-family:'Fredoka One',cursive;font-size:1.05em;color:#FFD700;margin-bottom:4px;text-shadow:1px 1px 3px rgba(0,0,0,0.5);word-wrap:break-word;max-width:100%;}
+  .center-subtitle{font-size:0.85em;color:#DEB887;margin-bottom:4px;line-height:1.35;word-wrap:break-word;max-width:100%;}
+  .card-area{display:flex;align-items:center;gap:8px;margin:5px 0;flex-wrap:wrap;justify-content:center;}
+  .card-pile{width:55px;height:75px;background:linear-gradient(135deg,#6B1C00,#8B2500);border:3px solid #3d1a00;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#FFD700;font-family:'Fredoka One',cursive;font-size:0.65em;text-align:center;box-shadow:2px 2px 0 #3d1a00,4px 4px 0 rgba(0,0,0,0.2);position:relative;flex-shrink:0;}
+  .card-pile::after{content:'';position:absolute;width:100%;height:100%;background:linear-gradient(135deg,#5a1500,#7a2000);border:3px solid #3d1a00;border-radius:8px;z-index:-1;top:2px;left:2px;}
+  .card-revealed{width:65px;height:88px;background:linear-gradient(180deg,#FFFFF0,#FFF8DC);border:3px solid #8B6914;border-radius:9px;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 3px 12px rgba(0,0,0,0.3);animation:flipIn 0.5s ease;flex-shrink:0;}
+  @keyframes flipIn{0%{transform:rotateY(90deg) scale(0.8);opacity:0}100%{transform:rotateY(0) scale(1);opacity:1}}
+  .card-revealed .c-emoji{font-size:1.6em;}
+  .card-revealed .c-name{font-family:'Fredoka One',cursive;font-size:0.6em;color:#3d1a00;white-space:nowrap;}
+  .card-revealed .c-value{font-family:'Fredoka One',cursive;font-size:0.55em;color:#8B6914;}
+  .card-arrow{font-size:1.1em;color:#FFD700;}
+
+  /* Paid animal logo display */
+  .paid-animal-display{
+    display:flex;align-items:center;gap:6px;justify-content:center;
+    margin:6px 0;padding:6px 12px;background:rgba(255,215,0,0.1);
+    border:2px solid rgba(255,215,0,0.3);border-radius:8px;
+    animation:popIn 0.4s cubic-bezier(0.68,-0.55,0.265,1.55);
+  }
+  .paid-animal-logo{font-size:2em;animation:bounce 1s infinite;}
+  .paid-animal-text{font-family:'Fredoka One',cursive;font-size:0.85em;color:#FFD700;}
+
+  /* ==================== DUEL ARENA ==================== */
+  .duel-arena{width:100%;max-width:360px;margin:5px 0;padding:8px;background:rgba(0,0,0,0.25);border:2px solid rgba(255,215,0,0.2);border-radius:10px;}
+  .duel-title{font-family:'Fredoka One',cursive;font-size:0.8em;color:#e74c3c;margin-bottom:5px;text-transform:uppercase;letter-spacing:1px;}
+  .duel-fighters{display:flex;align-items:stretch;gap:5px;justify-content:center;}
+  .duel-fighter{flex:1;max-width:145px;background:rgba(255,255,255,0.06);border:3px solid rgba(255,215,0,0.15);border-radius:10px;padding:5px;text-align:center;transition:all 0.3s;}
+  .duel-fighter.fighter-locked{border-color:#2ecc71;background:rgba(46,204,113,0.1);box-shadow:0 0 10px rgba(46,204,113,0.3);}
+  .duel-fighter-name{font-family:'Fredoka One',cursive;font-size:0.75em;margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .duel-fighter-avatar{font-size:1.4em;margin-bottom:2px;}
+  .duel-animal-display{display:flex;align-items:center;justify-content:center;gap:3px;margin:3px 0;padding:3px 5px;background:rgba(0,0,0,0.3);border-radius:6px;}
+  .duel-animal-emoji{font-size:1.2em;}
+  .duel-animal-count{font-family:'Fredoka One',cursive;font-size:0.9em;color:#FFD700;background:rgba(139,105,20,0.4);padding:1px 5px;border-radius:5px;}
+  .duel-animal-label{font-size:0.65em;color:#aaa;}
+  .duel-lock-status{font-family:'Fredoka One',cursive;font-size:0.6em;padding:1px 5px;border-radius:5px;margin-top:2px;display:inline-block;}
+  .duel-lock-status.locked{background:rgba(46,204,113,0.2);color:#2ecc71;border:1px solid rgba(46,204,113,0.4);}
+  .duel-lock-status.waiting{background:rgba(243,156,18,0.2);color:#f39c12;border:1px solid rgba(243,156,18,0.4);animation:waitPulse 1.5s infinite;}
+  @keyframes waitPulse{0%,100%{opacity:1}50%{opacity:0.5}}
+  .duel-vs{font-family:'Fredoka One',cursive;font-size:1.4em;color:#e74c3c;text-shadow:2px 2px 0 #3d1a00;display:flex;align-items:center;flex-shrink:0;padding:0 2px;}
+  .duel-stakes{text-align:center;margin-top:5px;padding:4px;background:rgba(231,76,60,0.1);border:1px solid rgba(231,76,60,0.3);border-radius:6px;}
+  .duel-stakes-text{font-family:'Fredoka One',cursive;font-size:0.7em;color:#e74c3c;}
+  .stake-selector{display:flex;gap:6px;justify-content:center;margin:5px 0;}
+  .stake-btn{font-family:'Fredoka One',cursive;font-size:0.95em;padding:6px 14px;border:3px solid #8B6914;border-radius:8px;background:linear-gradient(180deg,#4a3018,#3a2510);color:#FFD700;cursor:pointer;transition:all 0.2s;}
+  .stake-btn:hover{background:linear-gradient(180deg,#8B6914,#6a5010);transform:translateY(-2px);}
+  .stake-btn.selected{background:linear-gradient(180deg,#FFD700,#e6a800);color:#3d1a00;border-color:#3d1a00;box-shadow:0 0 10px rgba(255,215,0,0.5);}
+
+  /* ==================== COUNTER-BUY ==================== */
+  .counterbuy-panel{margin:6px 0;padding:8px;background:rgba(155,89,182,0.15);border:2px solid rgba(155,89,182,0.4);border-radius:10px;max-width:340px;width:100%;}
+  .counterbuy-title{font-family:'Fredoka One',cursive;font-size:0.85em;color:#bb8fce;margin-bottom:4px;}
+  .counterbuy-desc{font-size:0.8em;color:#DEB887;margin-bottom:6px;line-height:1.35;}
+  .counterbuy-actions{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;}
+
+  /* ==================== TIMERS ==================== */
+  .trade-timer-container{display:flex;align-items:center;gap:6px;margin:5px 0;width:100%;max-width:280px;}
+  .trade-timer-icon{font-size:1.2em;flex-shrink:0;}
+  .trade-timer-bar{flex:1;height:12px;background:rgba(0,0,0,0.4);border-radius:6px;overflow:hidden;border:2px solid #5a3a1a;}
+  .trade-timer-fill{height:100%;border-radius:4px;transition:width 0.2s linear;}
+  .trade-timer-fill.timer-safe{background:linear-gradient(90deg,#2ecc71,#27ae60);}
+  .trade-timer-fill.timer-warn{background:linear-gradient(90deg,#f39c12,#e67e22);}
+  .trade-timer-fill.timer-danger{background:linear-gradient(90deg,#e74c3c,#c0392b);animation:timerFlash 0.5s infinite alternate;}
+  @keyframes timerFlash{0%{opacity:1}100%{opacity:0.6}}
+  .trade-timer-text{font-family:'Fredoka One',cursive;font-size:0.8em;color:#FFD700;flex-shrink:0;min-width:40px;text-align:center;}
+  .fuse-container{display:flex;align-items:center;gap:5px;margin:5px 0;width:88%;max-width:240px;}
+  .fuse-gavel{font-size:1.3em;animation:gavelSwing 0.5s ease-in-out infinite alternate;flex-shrink:0;}
+  @keyframes gavelSwing{0%{transform:rotate(-15deg)}100%{transform:rotate(15deg)}}
+  .fuse-track{flex:1;height:11px;background:rgba(0,0,0,0.4);border-radius:5px;overflow:hidden;border:2px solid #5a3a1a;}
+  .fuse-fill{height:100%;border-radius:3px;transition:width 0.08s linear;position:relative;overflow:hidden;}
+  .fuse-fill.fuse-hot{background:linear-gradient(90deg,#e74c3c,#f39c12,#e74c3c);background-size:200% 100%;animation:fuseGlow 0.3s linear infinite;}
+  .fuse-fill.fuse-warm{background:linear-gradient(90deg,#f39c12,#f1c40f);}
+  .fuse-fill.fuse-cool{background:linear-gradient(90deg,#2ecc71,#27ae60);}
+  @keyframes fuseGlow{0%{background-position:0% 0%}100%{background-position:200% 0%}}
+  .fuse-sparks{position:absolute;right:-2px;top:50%;transform:translateY(-50%);font-size:0.5em;animation:sparkle 0.2s infinite alternate;}
+  @keyframes sparkle{0%{opacity:1;transform:translateY(-50%) scale(1)}100%{opacity:0.5;transform:translateY(-50%) scale(1.3)}}
+  .fuse-text{font-family:'Fredoka One',cursive;font-size:0.75em;color:#FFD700;flex-shrink:0;min-width:30px;text-align:center;}
+
+  /* ==================== AUCTION UI ==================== */
+  .auction-live{width:100%;max-width:320px;margin:3px 0;}
+  .auction-bids-list{display:flex;flex-direction:column;gap:2px;max-height:60px;overflow-y:auto;padding:3px;background:rgba(0,0,0,0.2);border-radius:6px;}
+  .auction-bid-entry{display:flex;align-items:center;gap:4px;padding:2px 5px;border-radius:5px;font-size:0.75em;color:#DEB887;animation:slideIn 0.3s ease;}
+  .auction-bid-entry.is-highest{background:rgba(255,215,0,0.15);color:#FFD700;}
+  .auction-bid-entry.is-pass{opacity:0.5;text-decoration:line-through;}
+  @keyframes slideIn{from{transform:translateX(-15px);opacity:0}to{transform:translateX(0);opacity:1}}
+  .current-highest{font-family:'Fredoka One',cursive;font-size:1.1em;color:#FFD700;margin:3px 0;text-shadow:1px 1px 3px rgba(0,0,0,0.5);}
+  .bid-controls{display:flex;flex-direction:column;align-items:center;gap:3px;width:100%;}
+  .bid-amount-display{font-family:'Fredoka One',cursive;font-size:1.1em;color:#FFD700;text-shadow:1px 1px 3px rgba(0,0,0,0.5);}
+  .bid-quick-btns{display:flex;gap:2px;flex-wrap:wrap;justify-content:center;}
+  .bid-actions{display:flex;gap:5px;justify-content:center;flex-wrap:wrap;margin-top:2px;}
+
+  /* ==================== TRADE-ONLY ==================== */
+  .tradeonly-info{background:rgba(231,76,60,0.1);border:2px solid rgba(231,76,60,0.3);border-radius:8px;padding:5px 8px;margin:4px 0;}
+  .tradeonly-info-title{font-family:'Fredoka One',cursive;font-size:0.75em;color:#e74c3c;margin-bottom:3px;}
+  .tradeonly-families{display:flex;flex-wrap:wrap;gap:2px;justify-content:center;}
+  .tradeonly-family{display:flex;align-items:center;gap:2px;padding:1px 4px;border-radius:5px;font-size:0.7em;background:rgba(0,0,0,0.2);}
+  .tradeonly-family.family-complete{background:rgba(46,204,113,0.2);border:1px solid rgba(46,204,113,0.4);}
+  .tradeonly-family.family-incomplete{background:rgba(231,76,60,0.15);border:1px solid rgba(231,76,60,0.3);}
+  .tradeonly-family .tf-emoji{font-size:0.9em;}
+  .tradeonly-family .tf-status{font-family:'Fredoka One',cursive;font-size:0.6em;}
+  .tradeonly-family.family-complete .tf-status{color:#2ecc71;}
+  .tradeonly-family.family-incomplete .tf-status{color:#e74c3c;}
+  .target-grid{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:6px 0;}
+  .target-btn{
+    font-family:'Patrick Hand',cursive;font-size:0.95em;padding:8px 14px;
+    background:rgba(255,255,255,0.06);border:2px solid rgba(255,215,0,0.3);
+    border-radius:8px;color:#DEB887;cursor:pointer;transition:all 0.2s;text-align:center;
+  }
+  .target-btn:hover{background:rgba(255,215,0,0.15);border-color:#FFD700;transform:translateY(-2px);}
+
+  /* ==================== DONKEY ==================== */
+  .donkey-overlay{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.85);display:flex;align-items:center;justify-content:center;z-index:1500;backdrop-filter:blur(6px);animation:fadeIn 0.4s ease;}
+  .donkey-panel{background:linear-gradient(180deg,#4a3018,#2a1a08);border:5px solid #f39c12;border-radius:18px;padding:25px 30px;text-align:center;max-width:400px;width:90%;box-shadow:0 0 50px rgba(243,156,18,0.4);animation:donkeyBounce 0.6s cubic-bezier(0.68,-0.55,0.265,1.55);}
+  @keyframes donkeyBounce{0%{transform:scale(0) rotate(-10deg);opacity:0}60%{transform:scale(1.1) rotate(3deg);opacity:1}100%{transform:scale(1) rotate(0deg);opacity:1}}
+  .donkey-big-emoji{font-size:3.5em;animation:donkeySpin 1s ease;display:block;margin-bottom:8px;}
+  @keyframes donkeySpin{0%{transform:rotateY(0)}50%{transform:rotateY(180deg)}100%{transform:rotateY(360deg)}}
+  .donkey-title{font-family:'Fredoka One',cursive;font-size:1.6em;color:#f39c12;text-shadow:2px 2px 0 #3d1a00;margin-bottom:6px;}
+  .donkey-subtitle{font-family:'Fredoka One',cursive;font-size:1em;color:#FFD700;margin-bottom:10px;}
+  .donkey-bonus{font-family:'Fredoka One',cursive;font-size:2em;color:#2ecc71;text-shadow:2px 2px 0 #1a5c30;margin:8px 0;animation:bonusPulse 0.8s ease infinite alternate;}
+  @keyframes bonusPulse{0%{transform:scale(1)}100%{transform:scale(1.1)}}
+  .donkey-distribution{display:flex;flex-direction:column;gap:3px;margin:10px 0;}
+  .donkey-dist-entry{display:flex;align-items:center;justify-content:center;gap:6px;font-family:'Fredoka One',cursive;font-size:0.85em;color:#DEB887;animation:donkeyDistSlide 0.4s ease forwards;opacity:0;}
+  @keyframes donkeyDistSlide{from{transform:translateX(-15px);opacity:0}to{transform:translateX(0);opacity:1}}
+  .donkey-dist-entry .dd-arrow{color:#f39c12;}
+  .donkey-dist-entry .dd-new{color:#2ecc71;}
+  .donkey-rain{position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:1499;}
+  .donkey-coin{position:absolute;font-size:1.3em;animation:coinRain 2s ease-in forwards;opacity:0;}
+  @keyframes coinRain{0%{opacity:1;transform:translateY(-30px) rotate(0deg)}100%{opacity:0;transform:translateY(100vh) rotate(540deg)}}
+
+  /* ==================== CELEBRATIONS ==================== */
+  .celebration-overlay{position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:100;}
+  .confetti{position:absolute;width:10px;height:10px;opacity:0;animation:confettiFall 2s ease-in forwards;}
+  @keyframes confettiFall{0%{opacity:1;transform:translateY(-20px) rotate(0deg)}100%{opacity:0;transform:translateY(100vh) rotate(720deg)}}
+  .set-complete-popup{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);font-family:'Fredoka One',cursive;font-size:1.6em;color:#FFD700;text-shadow:3px 3px 0 #3d1a00;z-index:200;animation:setComplete 1.5s ease forwards;pointer-events:none;text-align:center;max-width:90%;}
+  @keyframes setComplete{0%{transform:translate(-50%,-50%) scale(0);opacity:0}30%{transform:translate(-50%,-50%) scale(1.3);opacity:1}70%{transform:translate(-50%,-50%) scale(1);opacity:1}100%{transform:translate(-50%,-50%) scale(0.8);opacity:0}}
+  .turn-overlay{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.6);display:flex;align-items:center;justify-content:center;z-index:100;animation:fadeIn 0.3s ease;pointer-events:none;}
+  .turn-overlay-text{font-family:'Fredoka One',cursive;font-size:1.8em;color:#FFD700;text-shadow:3px 3px 0 #3d1a00;animation:turnText 1.2s ease forwards;text-align:center;max-width:90%;}
+  @keyframes turnText{0%{transform:scale(0.5);opacity:0}30%{transform:scale(1.1);opacity:1}70%{transform:scale(1);opacity:1}100%{transform:scale(0.9);opacity:0}}
+  @keyframes fadeIn{from{opacity:0}to{opacity:1}}
+
+  /* ==================== GAME OVER ==================== */
+  .game-over-overlay{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.88);display:flex;align-items:center;justify-content:center;z-index:1000;backdrop-filter:blur(4px);animation:fadeIn 0.5s ease;}
+  .game-over-panel{background:linear-gradient(180deg,#3a2510,#2a1a08);border:4px solid #FFD700;border-radius:16px;padding:20px;text-align:center;max-width:550px;width:94%;box-shadow:0 0 40px rgba(255,215,0,0.3),0 10px 40px rgba(0,0,0,0.5);max-height:92vh;overflow-y:auto;}
+  .game-over-panel h2{font-family:'Fredoka One',cursive;font-size:1.6em;color:#FFD700;text-shadow:2px 2px 0 #3d1a00;margin-bottom:4px;}
+  .game-over-panel .winner-text{font-family:'Fredoka One',cursive;font-size:1.1em;color:#2ecc71;margin-bottom:10px;}
+  .go-section{margin:10px 0;padding:10px;background:rgba(0,0,0,0.2);border-radius:10px;border:1px solid rgba(139,105,20,0.3);}
+  .go-section-title{font-family:'Fredoka One',cursive;font-size:0.9em;color:#FFD700;margin-bottom:6px;text-shadow:1px 1px 2px rgba(0,0,0,0.5);}
+  .go-player-block{margin:8px 0;padding:8px;background:rgba(255,255,255,0.03);border-radius:8px;border:2px solid rgba(255,215,0,0.1);text-align:left;}
+  .go-player-block.go-winner{border-color:#FFD700;background:rgba(255,215,0,0.08);}
+  .go-player-header{display:flex;align-items:center;gap:6px;margin-bottom:4px;}
+  .go-player-rank{font-family:'Fredoka One',cursive;font-size:1em;}
+  .go-player-avatar{font-size:1.3em;}
+  .go-player-name{font-family:'Fredoka One',cursive;font-size:0.9em;color:#FFD700;flex:1;}
+  .go-player-total{font-family:'Fredoka One',cursive;font-size:1em;color:#2ecc71;background:rgba(46,204,113,0.15);padding:2px 8px;border-radius:8px;}
+  .go-animals-row{display:flex;flex-wrap:wrap;gap:3px;margin:4px 0;}
+  .go-animal-chip{display:flex;align-items:center;gap:2px;padding:2px 5px;border-radius:5px;font-size:0.8em;background:rgba(255,255,255,0.06);border:1px solid rgba(255,215,0,0.15);}
+  .go-animal-chip.go-complete{background:rgba(255,215,0,0.2);border-color:#FFD700;}
+  .go-animal-chip .go-ac-count{font-family:'Fredoka One',cursive;font-size:0.7em;color:#FFD700;}
+  .go-points-detail{margin-top:4px;font-size:0.75em;color:#aaa;line-height:1.5;}
+  .go-points-detail .pd-line{display:flex;justify-content:space-between;padding:1px 0;border-bottom:1px solid rgba(255,255,255,0.03);}
+  .go-points-detail .pd-label{color:#DEB887;}
+  .go-points-detail .pd-value{font-family:'Fredoka One',cursive;color:#FFD700;}
+  .go-points-detail .pd-total{color:#2ecc71;font-size:1.1em;border-top:2px solid #8B6914;padding-top:3px;margin-top:2px;}
+  .go-families-grid{display:flex;flex-wrap:wrap;gap:4px;justify-content:center;margin:6px 0;}
+  .go-family{font-size:1.1em;padding:2px;opacity:0.3;}
+  .go-family.go-fam-done{opacity:1;}
+
+  /* ==================== TOAST / ERROR ==================== */
+  .toast{
+    position:fixed;top:20px;left:50%;transform:translateX(-50%);
+    font-family:'Fredoka One',cursive;font-size:0.95em;padding:10px 20px;
+    border-radius:10px;z-index:3000;animation:toastIn 0.3s ease,toastOut 0.3s ease 2.7s forwards;
+    box-shadow:0 5px 20px rgba(0,0,0,0.4);
+  }
+  .toast-error{background:linear-gradient(180deg,#e74c3c,#c0392b);color:#fff;border:2px solid #922b21;}
+  .toast-info{background:linear-gradient(180deg,#3498db,#2980b9);color:#fff;border:2px solid #21618c;}
+  .toast-success{background:linear-gradient(180deg,#2ecc71,#27ae60);color:#fff;border:2px solid #1e8449;}
+  @keyframes toastIn{from{transform:translateX(-50%) translateY(-20px);opacity:0}to{transform:translateX(-50%) translateY(0);opacity:1}}
+  @keyframes toastOut{from{opacity:1}to{opacity:0}}
+
+  /* ==================== RESPONSIVE ==================== */
+  @media(max-width:900px){
+    .history-panel{position:fixed;right:0;top:0;height:100%;transform:translateX(100%);transition:transform 0.3s ease;z-index:500;box-shadow:-5px 0 20px rgba(0,0,0,0.5);}
+    .history-panel.open{transform:translateX(0);}
+    .history-toggle-btn{display:block;}
+    .history-close-btn{display:block;}
+  }
+    /* Suite responsive */
+  @media(max-width:768px){
+    .game-table{border-width:5px;}
+    .player-seat{min-width:110px;max-width:140px;padding:4px 6px;font-size:0.85em;}
+    .center-board{width:58%;min-height:150px;padding:8px;}
+    .center-title{font-size:0.95em;}
+    .center-subtitle{font-size:0.8em;}
+    .card-area{gap:6px;}
+    .card-revealed{width:55px;height:75px;}
+    .card-pile{width:48px;height:65px;font-size:0.6em;}
+    .card-revealed .c-emoji{font-size:1.3em;}
+    .card-revealed .c-name{font-size:0.55em;}
+    .btn{font-size:0.95em;padding:7px 16px;}
+    .btn-bid{font-size:0.8em;padding:5px 7px;min-width:40px;}
+    .menu-barn h1{font-size:2.2em;}
+    .history-panel{width:190px;}
+    .duel-fighter{max-width:120px;padding:4px;}
+    .duel-vs{font-size:1.2em;}
+    .setup-panel{padding:18px;}
+    .lobby-panel{padding:18px;}
+  }
+  @media(max-width:500px){
+    .player-seat{min-width:95px;max-width:120px;padding:3px 4px;}
+    .seat-name{font-size:0.7em;}
+    .seat-money{font-size:0.65em;padding:1px 4px;}
+    .seat-avatar{font-size:1.1em;}
+    .center-board{width:70%;padding:6px;}
+    .center-title{font-size:0.85em;}
+    .center-subtitle{font-size:0.75em;}
+    .menu-barn{padding:25px 20px;}
+    .menu-barn::before{border-left-width:120px;border-right-width:120px;border-bottom-width:35px;}
+    .menu-barn h1{font-size:1.8em;}
+    .card-revealed{width:45px;height:62px;}
+    .card-pile{width:40px;height:55px;}
+    .card-revealed .c-emoji{font-size:1.1em;}
+    .btn-bid{font-size:0.75em;padding:3px 5px;min-width:35px;}
+    .history-panel{width:170px;}
+    .duel-fighter{max-width:100px;padding:3px;}
+    .duel-fighter-name{font-size:0.65em;}
+    .duel-fighter-avatar{font-size:1.1em;}
+    .duel-vs{font-size:1em;}
+    .go-player-block{padding:5px;}
+    .go-animal-chip{font-size:0.7em;}
+    .avatar-option{font-size:1.4em;padding:4px;}
+    .color-option{width:28px;height:28px;}
+  }
+
+  .pulse{animation:pulse 1s infinite;}
+  @keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+
+  /* Scrollbars */
+  .center-board::-webkit-scrollbar,.auction-bids-list::-webkit-scrollbar,.history-log::-webkit-scrollbar,.help-panel::-webkit-scrollbar,.game-over-panel::-webkit-scrollbar,.avatar-grid::-webkit-scrollbar{width:4px;}
+  .center-board::-webkit-scrollbar-thumb,.auction-bids-list::-webkit-scrollbar-thumb,.history-log::-webkit-scrollbar-thumb,.help-panel::-webkit-scrollbar-thumb,.game-over-panel::-webkit-scrollbar-thumb,.avatar-grid::-webkit-scrollbar-thumb{background:#8B6914;border-radius:2px;}
+  .center-board::-webkit-scrollbar-track,.auction-bids-list::-webkit-scrollbar-track,.history-log::-webkit-scrollbar-track,.help-panel::-webkit-scrollbar-track,.game-over-panel::-webkit-scrollbar-track,.avatar-grid::-webkit-scrollbar-track{background:transparent;}
+</style>
+</head>
+<body>
+
+<!-- ========== MENU SCREEN ========== -->
+<div id="menu-screen" class="screen active">
+  <div class="menu-barn">
+    <div class="menu-animals">🐄🐴🐷🐑🐔</div>
+    <h1>You're Bluffing!</h1>
+    <div class="version">Online Multiplayer Edition</div>
+    <div class="subtitle">
+      An animal auction game of wits,<br>bids, and barnyard bluffs!<br>
+      <small>🪙 Currency: Gold Coins</small>
+    </div>
+    <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
+      <button class="btn btn-primary" onclick="showSetupScreen('create')">🏠 Create Room</button>
+      <button class="btn btn-success" onclick="showJoinInput()">🚪 Join Room</button>
+    </div>
+    <div id="join-input-area" style="display:none;margin-top:12px;">
+      <input type="text" id="join-code-input" class="setup-input" placeholder="Enter room code..." 
+             maxlength="5" style="text-align:center;font-size:1.3em;letter-spacing:3px;text-transform:uppercase;max-width:200px;">
+      <br>
+      <button class="btn btn-success" onclick="showSetupScreen('join')" style="margin-top:6px;">➡️ Next</button>
+    </div>
+    <br>
+    <button class="btn btn-secondary" onclick="showHelp()" style="margin-top:8px;">📖 Rules</button>
+  </div>
+</div>
+
+<!-- ========== SETUP SCREEN ========== -->
+<div id="setup-screen" class="screen">
+  <div class="setup-panel">
+    <h2>🎨 Create Your Farmer</h2>
+
+    <div class="setup-field">
+      <label>👤 Your Name</label>
+      <input type="text" id="setup-name" class="setup-input" placeholder="Enter your name..." maxlength="20">
+    </div>
+
+    <div class="setup-field">
+      <label>🎭 Choose Your Avatar</label>
+      <div class="avatar-grid" id="avatar-grid"></div>
+    </div>
+
+    <div class="setup-field">
+      <label>🎨 Choose Your Color</label>
+      <div class="color-grid" id="color-grid"></div>
+    </div>
+
+    <div class="setup-preview">
+      <div class="setup-preview-title">Preview</div>
+      <div class="setup-preview-player" id="setup-preview">
+        <span id="preview-avatar">🤠</span>
+        <span id="preview-name" style="color:#FFD700">Player</span>
+      </div>
+    </div>
+
+    <button class="btn btn-primary" id="setup-confirm-btn" onclick="confirmSetup()">✅ Ready!</button>
+    <button class="btn btn-secondary" onclick="backToMenu()">⬅️ Back</button>
+  </div>
+</div>
+
+<!-- ========== LOBBY SCREEN ========== -->
+<div id="lobby-screen" class="screen">
+  <div class="lobby-panel">
+    <h2>🏠 Game Lobby</h2>
+    <div class="room-code" id="lobby-room-code" onclick="copyRoomCode()" title="Click to copy!">-----</div>
+    <div class="room-code-hint">📋 Click code to copy — Share with friends!</div>
+
+    <div class="lobby-players" id="lobby-players-list"></div>
+
+    <div class="lobby-settings" id="lobby-settings">
+      <div class="lobby-settings-title">⚙️ Settings (Host only)</div>
+      <div class="lobby-setting">
+        <span>👥 Max Players</span>
+        <select id="lobby-max-players" class="menu-select" onchange="updateSettings()">
+          <option value="3">3</option>
+          <option value="4" selected>4</option>
+          <option value="5">5</option>
+        </select>
+      </div>
+      <div class="lobby-setting">
+        <span>🤖 Fill with AI</span>
+        <label style="cursor:pointer;">
+          <input type="checkbox" id="lobby-fill-ai" checked onchange="updateSettings()"> Yes
+        </label>
+      </div>
+    </div>
+
+    <div class="lobby-actions">
+      <button class="btn btn-success" id="lobby-ready-btn" onclick="toggleReady()">✅ Ready</button>
+      <button class="btn btn-primary" id="lobby-start-btn" onclick="requestStartGame()" style="display:none;">🚜 Start Game!</button>
+      <button class="btn btn-secondary" onclick="leaveLobby()">🚪 Leave</button>
+    </div>
+  </div>
+</div>
+
+<!-- ========== GAME SCREEN ========== -->
+<div id="game-screen" class="screen">
+  <div class="game-layout">
+    <div class="game-table-wrapper">
+      <div class="game-table" id="game-table">
+        <div class="top-bar">
+          <div class="top-bar-left">
+            <span class="top-bar-round" id="round-display">Round 1</span>
+            <div class="deck-progress">
+              <div class="deck-bar"><div class="deck-bar-fill" id="deck-bar-fill" style="width:100%"></div></div>
+              <span class="deck-count" id="deck-count">40</span>
+            </div>
+            <div class="donkey-tracker">🫏<span class="dt-count" id="donkey-count">0</span>/4</div>
+            <div class="families-tracker" id="families-tracker">👨‍👩‍👧‍👦<span class="ft-count" id="families-count">0</span>/10</div>
+            <span class="phase-badge phase-normal" id="phase-badge">🃏 Normal</span>
+          </div>
+          <div class="top-bar-right">
+            <button class="help-btn" onclick="showHelp()">?</button>
+          </div>
+        </div>
+        <div class="center-board" id="center-board">
+          <div class="center-title">Waiting for game...</div>
+        </div>
+      </div>
+    </div>
+    <div class="history-panel" id="history-panel">
+      <div class="history-header">
+        <h3>📜 History</h3>
+        <button class="history-close-btn" onclick="toggleHistory()">✕</button>
+      </div>
+      <div class="history-scores" id="history-scores"></div>
+      <div class="history-log-title">📋 Game Log</div>
+      <div class="history-log" id="history-log"></div>
+    </div>
+  </div>
+  <button class="history-toggle-btn" id="history-toggle-btn" onclick="toggleHistory()">📜 Log</button>
+</div>
+
+<script>
+// ============================================================
+// CLIENT — Constants & State
+// ============================================================
+const COIN = '🪙';
+const FUSE_TIME = 3000;
+const TRADE_TIME = 90000;
+
+const ANIMALS = [
+  { name:'Chicken', emoji:'🐔', value:10 },
+  { name:'Duck',    emoji:'🦆', value:40 },
+  { name:'Cat',     emoji:'🐱', value:90 },
+  { name:'Dog',     emoji:'🐶', value:160 },
+  { name:'Sheep',   emoji:'🐑', value:250 },
+  { name:'Goat',    emoji:'🐐', value:350 },
+  { name:'Donkey',  emoji:'🫏', value:500 },
+  { name:'Pig',     emoji:'🐷', value:650 },
+  { name:'Cow',     emoji:'🐄', value:800 },
+  { name:'Horse',   emoji:'🐴', value:1000 }
+];
+
+const ALL_AVATARS = [
+  '🤠','🧑‍🌾','👩‍🌾','🎩','🧙‍♀️','🧙‍♂️',
+  '🦊','🐻','🐼','🐨','🦁','🐯',
+  '🐸','🐵','🦉','🦅','🐧','🐺',
+  '🦄','🐲','👸','🤴','🥷','🏴‍☠️',
+  '🧛','🧜‍♀️','🧝‍♂️','🧝‍♀️','🤖','👽',
+  '🎅','🧑‍🎄','🦸‍♀️','🦸‍♂️','🧑‍🚀','🧑‍🎨',
+  '🧑‍🍳','🧑‍🔬','🧑‍✈️','🧑‍🚒','🥸','🤡'
+];
+
+const PLAYER_COLORS = [
+  '#FFD700','#3498db','#e74c3c','#2ecc71','#e67e22',
+  '#9b59b6','#1abc9c','#f39c12','#e91e63','#00bcd4'
+];
+
+const BID_INCREMENTS = [10,20,50,100,150,200,250,300,400];
+
+const SEAT_POSITIONS = {
+  3:[
+    {top:'82%',left:'50%',tr:'translate(-50%,-100%)'},
+    {top:'10%',left:'20%',tr:'translate(-50%,0)'},
+    {top:'10%',left:'80%',tr:'translate(-50%,0)'}
+  ],
+  4:[
+    {top:'82%',left:'50%',tr:'translate(-50%,-100%)'},
+    {top:'10%',left:'50%',tr:'translate(-50%,0)'},
+    {top:'48%',left:'5%',tr:'translate(0,-50%)'},
+    {top:'48%',left:'95%',tr:'translate(-100%,-50%)'}
+  ],
+  5:[
+    {top:'82%',left:'50%',tr:'translate(-50%,-100%)'},
+    {top:'10%',left:'28%',tr:'translate(-50%,0)'},
+    {top:'10%',left:'72%',tr:'translate(-50%,0)'},
+    {top:'50%',left:'5%',tr:'translate(0,-50%)'},
+    {top:'50%',left:'95%',tr:'translate(-100%,-50%)'}
+  ]
+};
+
+// Client State
+let socket = null;
+let mySetup = { name:'', avatar:'🤠', color:'#FFD700' };
+let setupMode = 'create'; // 'create' or 'join'
+let joinCode = '';
+let roomId = null;
+let isHost = false;
+let gameState = null;
+let currentBidValue = 0;
+let duelStakeCount = 1;
+let historyOpen = false;
+let logEntries = [];
+
+// ============================================================
+// SOCKET CONNECTION
+// ============================================================
+function connectSocket() {
+  if (socket) return;
+  socket = io();
+
+  // Lobby events
+  socket.on('room-created', onRoomCreated);
+  socket.on('room-joined', onRoomJoined);
+  socket.on('lobby-update', onLobbyUpdate);
+  socket.on('error-msg', onError);
+  socket.on('back-to-lobby', onBackToLobby);
+
+  // Game events
+  socket.on('game-state', onGameState);
+  socket.on('turn-transition', onTurnTransition);
+  socket.on('donkey-event', onDonkeyEvent);
+  socket.on('auction-result', onAuctionResult);
+  socket.on('duel-result', onDuelResult);
+  socket.on('game-over', onGameOver);
+  socket.on('log', onLog);
+  socket.on('fuse-tick', onFuseTick);
+  socket.on('trade-timer-tick', onTradeTimerTick);
+
+  socket.on('disconnect', () => {
+    showToast('Disconnected from server!', 'error');
+  });
+
+  socket.on('connect', () => {
+    if (roomId) {
+      showToast('Reconnected!', 'success');
+    }
+  });
+}
+
+// ============================================================
+// SCREEN MANAGEMENT
+// ============================================================
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function backToMenu() {
+  showScreen('menu-screen');
+}
+
+function showJoinInput() {
+  const area = document.getElementById('join-input-area');
+  area.style.display = area.style.display === 'none' ? 'block' : 'none';
+}
+
+// ============================================================
+// SETUP SCREEN
+// ============================================================
+function showSetupScreen(mode) {
+  setupMode = mode;
+  if (mode === 'join') {
+    joinCode = document.getElementById('join-code-input').value.trim().toUpperCase();
+    if (!joinCode || joinCode.length < 4) {
+      showToast('Enter a valid room code!', 'error');
+      return;
+    }
+  }
+  renderSetupScreen();
+  showScreen('setup-screen');
+}
+
+function renderSetupScreen() {
+  // Avatars
+  const avatarGrid = document.getElementById('avatar-grid');
+  avatarGrid.innerHTML = ALL_AVATARS.map(a =>
+    `<div class="avatar-option ${mySetup.avatar===a?'selected':''}" onclick="selectAvatar('${a}')">${a}</div>`
+  ).join('');
+
+  // Colors
+  const colorGrid = document.getElementById('color-grid');
+  colorGrid.innerHTML = PLAYER_COLORS.map(c =>
+    `<div class="color-option ${mySetup.color===c?'selected':''}" style="background:${c}" onclick="selectColor('${c}')"></div>`
+  ).join('');
+
+  updatePreview();
+}
+
+function selectAvatar(a) {
+  mySetup.avatar = a;
+  renderSetupScreen();
+}
+
+function selectColor(c) {
+  mySetup.color = c;
+  renderSetupScreen();
+}
+
+function updatePreview() {
+  const name = document.getElementById('setup-name').value.trim() || 'Player';
+  document.getElementById('preview-avatar').textContent = mySetup.avatar;
+  document.getElementById('preview-name').textContent = name;
+  document.getElementById('preview-name').style.color = mySetup.color;
+}
+
+// Listen to name input
+document.addEventListener('DOMContentLoaded', () => {
+  const nameInput = document.getElementById('setup-name');
+  if (nameInput) {
+    nameInput.addEventListener('input', updatePreview);
+  }
+});
+
+function confirmSetup() {
+  const name = document.getElementById('setup-name').value.trim();
+  if (!name) {
+    showToast('Please enter your name!', 'error');
+    return;
+  }
+  mySetup.name = name;
+
+  connectSocket();
+
+  if (setupMode === 'create') {
+    socket.emit('create-room', {
+      name: mySetup.name,
+      avatar: mySetup.avatar,
+      color: mySetup.color,
+      maxPlayers: 4
+    });
+  } else {
+    socket.emit('join-room', {
+      roomId: joinCode,
+      name: mySetup.name,
+      avatar: mySetup.avatar,
+      color: mySetup.color
+    });
+  }
+}
+
+// ============================================================
+// LOBBY
+// ============================================================
+function onRoomCreated(data) {
+  roomId = data.roomId;
+  isHost = true;
+  renderLobby(data.lobby);
+  showScreen('lobby-screen');
+  showToast(`Room ${roomId} created!`, 'success');
+}
+
+function onRoomJoined(data) {
+  roomId = data.roomId;
+  isHost = false;
+  renderLobby(data.lobby);
+  showScreen('lobby-screen');
+  showToast(`Joined room ${roomId}!`, 'success');
+}
+
+function onLobbyUpdate(lobby) {
+  // Check if I became host
+  const me = lobby.players.find(p => !p.isAI && p.name === mySetup.name && p.avatar === mySetup.avatar);
+  if (me && me.isHost) isHost = true;
+  renderLobby(lobby);
+}
+
+function renderLobby(lobby) {
+  document.getElementById('lobby-room-code').textContent = lobby.id;
+
+  const list = document.getElementById('lobby-players-list');
+  list.innerHTML = lobby.players.map(p => {
+    let badges = '';
+    if (p.isHost) badges += '<span class="lp-badge host-badge">👑 Host</span>';
+    if (p.isAI) badges += '<span class="lp-badge ai-badge">🤖 AI</span>';
+    else if (p.ready) badges += '<span class="lp-badge ready-badge">✅ Ready</span>';
+    else badges += '<span class="lp-badge waiting-badge">⏳ Waiting</span>';
+
+    return `<div class="lobby-player ${p.ready||p.isAI?'is-ready':''} ${p.isHost?'is-host':''}">
+      <span class="lp-avatar">${p.avatar}</span>
+      <span class="lp-name" style="color:${p.color}">${p.name}</span>
+      ${badges}
+    </div>`;
+  }).join('');
+
+  // Settings — only show controls to host
+  const settingsEl = document.getElementById('lobby-settings');
+  if (isHost) {
+    settingsEl.style.display = 'block';
+    document.getElementById('lobby-max-players').value = lobby.maxPlayers;
+  } else {
+    settingsEl.innerHTML = `<div class="lobby-settings-title">⚙️ Settings</div>
+      <div class="lobby-setting"><span>👥 Max Players</span><span>${lobby.maxPlayers}</span></div>
+      <div class="lobby-setting"><span>🤖 Fill with AI</span><span>${lobby.settings.fillWithAI?'Yes':'No'}</span></div>`;
+  }
+
+  // Start button — only for host
+  const startBtn = document.getElementById('lobby-start-btn');
+  if (isHost) {
+    startBtn.style.display = 'inline-block';
+    const humanReady = lobby.players.filter(p => !p.isAI && p.ready).length;
+    const totalHuman = lobby.players.filter(p => !p.isAI).length;
+    const allReady = humanReady === totalHuman - 1; // everyone except host
+    startBtn.disabled = false;
+  } else {
+    startBtn.style.display = 'none';
+  }
+}
+
+function copyRoomCode() {
+  const code = document.getElementById('lobby-room-code').textContent;
+  navigator.clipboard.writeText(code).then(() => {
+    showToast('Room code copied!', 'success');
+  }).catch(() => {});
+}
+
+function toggleReady() {
+  socket.emit('toggle-ready');
+}
+
+function updateSettings() {
+  if (!isHost) return;
+  socket.emit('update-settings', {
+    maxPlayers: parseInt(document.getElementById('lobby-max-players').value),
+    fillWithAI: document.getElementById('lobby-fill-ai').checked
+  });
+}
+
+function requestStartGame() {
+  socket.emit('start-game');
+}
+
+function leaveLobby() {
+  if (socket) socket.disconnect();
+  socket = null;
+  roomId = null;
+  isHost = false;
+  showScreen('menu-screen');
+}
+
+function onBackToLobby() {
+  gameState = null;
+  logEntries = [];
+  showScreen('lobby-screen');
+}
+// ============================================================
+// GAME STATE HANDLING
+// ============================================================
+function onGameState(state) {
+  gameState = state;
+  showScreen('game-screen');
+  render();
+  renderCenterBoard();
+}
+
+function onLog(entry) {
+  logEntries.push(entry);
+  if (logEntries.length > 150) logEntries.shift();
+  renderHistoryLog();
+}
+
+function onError(data) {
+  showToast(data.msg, 'error');
+}
+
+// ============================================================
+// UTILITY FUNCTIONS
+// ============================================================
+function coinStr(n) { return `${COIN}${n}`; }
+
+function getAnimal(name) {
+  return ANIMALS.find(a => a.name === name);
+}
+
+function getMyPlayer() {
+  if (!gameState) return null;
+  return gameState.players.find(p => p.id === gameState.myId);
+}
+
+function getCurrentPlayer() {
+  if (!gameState) return null;
+  return gameState.players.find(p => p.id === gameState.currentPlayerIndex);
+}
+
+function isMyTurn() {
+  return gameState && gameState.myId === gameState.currentPlayerIndex;
+}
+
+function getPlayerById(id) {
+  if (!gameState) return null;
+  return gameState.players.find(p => p.id === id);
+}
+
+// ============================================================
+// TOAST NOTIFICATIONS
+// ============================================================
+function showToast(msg, type = 'info') {
+  const toast = document.createElement('div');
+  toast.className = `toast toast-${type}`;
+  toast.textContent = msg;
+  document.body.appendChild(toast);
+  setTimeout(() => toast.remove(), 3000);
+}
+
+// ============================================================
+// HELP
+// ============================================================
+function showHelp() {
+  const existing = document.querySelector('.help-overlay');
+  if (existing) { existing.remove(); return; }
+  const ov = document.createElement('div');
+  ov.className = 'help-overlay';
+  ov.onclick = e => { if (e.target === ov) ov.remove(); };
+  ov.innerHTML = `<div class="help-panel">
+    <h2>📖 How to Play</h2>
+    <h3>🎯 Goal</h3>
+    <p>Collect all 10 animal families (4 of a kind). Sets of 4 = <strong>double value!</strong> Game ends when ALL families are complete.</p>
+    <h3>🃏 Normal Phase</h3>
+    <ul><li>Draw a card → choose <strong>🔨 Auction</strong> or <strong>⚔️ Duel</strong></li></ul>
+    <h3>🔨 Auction (3s fuse)</h3>
+    <ul>
+      <li>Others bid openly. Each bid resets the 3s fuse.</li>
+      <li>Highest bidder wins & pays the auctioneer.</li>
+      <li>Auctioneer can <strong>counter-buy</strong>: pay the winning bid to keep the card!</li>
+      <li>Or <strong>Earn Cash</strong>: let the bidder have the card and pocket the gold!</li>
+      <li>No bids → auctioneer gets card free.</li>
+    </ul>
+    <h3>⚔️ Duel (90s max)</h3>
+    <ul>
+      <li>Choose how many cards to stake (1 or 2).</li>
+      <li>Both secretly bid gold, then lock in.</li>
+      <li><strong>Winner</strong> takes the staked cards from loser.</li>
+      <li><strong>Loser</strong> receives the difference between bids.</li>
+      <li>Bluff with ${coinStr(0)}!</li>
+    </ul>
+    <h3>⚔️ Trade-Only Phase</h3>
+    <ul><li>Deck empty → only duels until all families complete!</li></ul>
+    <h3>🫏 Donkey Payday</h3>
+    <ul><li>1st:+${coinStr(50)} · 2nd:+${coinStr(100)} · 3rd:+${coinStr(200)} · 4th:+${coinStr(500)}</li></ul>
+    <h3>🏆 Animals</h3>
+    <p>${ANIMALS.map(a => `${a.emoji}${a.value}`).join(' · ')}</p>
+    <button class="btn btn-primary" onclick="this.closest('.help-overlay').remove()" style="margin-top:10px;">Got it! 👍</button>
+  </div>`;
+  document.body.appendChild(ov);
+}
+
+// ============================================================
+// HISTORY PANEL
+// ============================================================
+function toggleHistory() {
+  const panel = document.getElementById('history-panel');
+  historyOpen = !historyOpen;
+  if (historyOpen) panel.classList.add('open');
+  else panel.classList.remove('open');
+}
+
+function renderHistoryLog() {
+  const el = document.getElementById('history-log');
+  if (!el) return;
+  el.innerHTML = logEntries.map(e => {
+    const cls = e.cssClass ? `history-log-entry ${e.cssClass}` : 'history-log-entry';
+    return `<div class="${cls}"><span class="log-turn-num">R${e.turn}</span>${e.msg}</div>`;
+  }).join('');
+  el.scrollTop = el.scrollHeight;
+}
+
+function renderHistoryScores() {
+  const el = document.getElementById('history-scores');
+  if (!el || !gameState) return;
+  const sorted = [...gameState.players].sort((a, b) => b.score - a.score);
+  el.innerHTML = `
+    <div class="history-scores-title">🏆 Scores</div>
+    ${sorted.map((p, i) => {
+      const rank = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `${i + 1}`;
+      return `<div class="history-score-entry">
+        <span class="hs-rank">${rank}</span>
+        <span class="hs-avatar">${p.avatar}</span>
+        <span class="hs-name" style="color:${p.color}">${p.name}</span>
+        <span class="hs-pts" style="color:${p.color}">${p.score} pts</span>
+      </div>`;
+    }).join('')}
+  `;
+}
+
+// ============================================================
+// ANIMATIONS
+// ============================================================
+function spawnConfetti() {
+  const ov = document.createElement('div');
+  ov.className = 'celebration-overlay';
+  const colors = ['#FFD700', '#e74c3c', '#2ecc71', '#3498db', '#e67e22', '#9b59b6', '#1abc9c'];
+  for (let i = 0; i < 35; i++) {
+    const c = document.createElement('div');
+    c.className = 'confetti';
+    c.style.left = Math.random() * 100 + '%';
+    c.style.top = '-10px';
+    c.style.background = colors[Math.floor(Math.random() * colors.length)];
+    c.style.animationDelay = (Math.random() * 0.8) + 's';
+    c.style.animationDuration = (1.5 + Math.random() * 1.5) + 's';
+    c.style.borderRadius = Math.random() > 0.5 ? '50%' : '2px';
+    c.style.width = (6 + Math.random() * 7) + 'px';
+    c.style.height = (6 + Math.random() * 7) + 'px';
+    ov.appendChild(c);
+  }
+  document.body.appendChild(ov);
+  setTimeout(() => ov.remove(), 3000);
+}
+
+function spawnDonkeyCoinRain() {
+  const rain = document.createElement('div');
+  rain.className = 'donkey-rain';
+  for (let i = 0; i < 25; i++) {
+    const c = document.createElement('div');
+    c.className = 'donkey-coin';
+    c.textContent = '🪙';
+    c.style.left = Math.random() * 100 + '%';
+    c.style.top = '-20px';
+    c.style.animationDelay = (Math.random() * 1.2) + 's';
+    c.style.animationDuration = (1.5 + Math.random() * 1) + 's';
+    rain.appendChild(c);
+  }
+  document.body.appendChild(rain);
+  setTimeout(() => rain.remove(), 3500);
+}
+
+function animateCoins(fromId, toId) {
+  const fromEl = document.getElementById(fromId);
+  const toEl = document.getElementById(toId);
+  if (!fromEl || !toEl) return;
+  const fr = fromEl.getBoundingClientRect();
+  const tr = toEl.getBoundingClientRect();
+  for (let i = 0; i < 5; i++) {
+    const coin = document.createElement('div');
+    coin.className = 'coin-fly';
+    coin.textContent = '🪙';
+    coin.style.left = fr.left + fr.width / 2 + 'px';
+    coin.style.top = fr.top + fr.height / 2 + 'px';
+    coin.style.transition = 'all 0.6s ease-in';
+    document.body.appendChild(coin);
+    setTimeout(() => {
+      coin.style.left = tr.left + tr.width / 2 + 'px';
+      coin.style.top = tr.top + tr.height / 2 + 'px';
+      coin.style.opacity = '0';
+      coin.style.transform = 'scale(0.3)';
+    }, i * 80 + 30);
+    setTimeout(() => coin.remove(), i * 80 + 700);
+  }
+}
+
+// ============================================================
+// RENDERING — TOP BAR
+// ============================================================
+function render() {
+  if (!gameState) return;
+  renderSeats();
+  renderTopBar();
+  renderHistoryScores();
+}
+
+function renderTopBar() {
+  const s = gameState;
+  const rd = document.getElementById('round-display');
+  const db = document.getElementById('deck-bar-fill');
+  const dc = document.getElementById('deck-count');
+  const dtc = document.getElementById('donkey-count');
+  const fc = document.getElementById('families-count');
+  const ft = document.getElementById('families-tracker');
+  const pb = document.getElementById('phase-badge');
+
+  if (rd) rd.textContent = `Round ${s.round}`;
+  if (db) db.style.width = `${(s.deckCount / s.totalCards) * 100}%`;
+  if (dc) dc.textContent = s.deckCount;
+  if (dtc) dtc.textContent = s.donkeysDrawn;
+  if (fc) fc.textContent = s.completedFamilies;
+  if (ft) ft.classList.toggle('all-complete', s.completedFamilies === ANIMALS.length);
+
+  if (pb) {
+    if (s.deckCount === 0 && s.completedFamilies < ANIMALS.length) {
+      pb.className = 'phase-badge phase-tradeonly';
+      pb.textContent = '⚔️ Duels';
+    } else {
+      pb.className = 'phase-badge phase-normal';
+      pb.textContent = '🃏 Normal';
+    }
+  }
+}
+
+// ============================================================
+// RENDERING — PLAYER SEATS
+// ============================================================
+function renderSeats() {
+  const table = document.getElementById('game-table');
+  table.querySelectorAll('.player-seat').forEach(el => el.remove());
+  const positions = SEAT_POSITIONS[gameState.players.length];
+  if (!positions) return;
+
+  // Reorder: put myId first so I'm always at bottom
+  const myIdx = gameState.players.findIndex(p => p.id === gameState.myId);
+  const ordered = [];
+  for (let i = 0; i < gameState.players.length; i++) {
+    ordered.push(gameState.players[(myIdx + i) % gameState.players.length]);
+  }
+
+  ordered.forEach((p, i) => {
+    const pos = positions[i];
+    const isActive = gameState.currentPlayerIndex === p.id;
+    const isHighest = gameState.highestBidder && gameState.highestBidder.id === p.id && gameState.highestBid > 0;
+    const hasPassed = gameState.passedPlayers.includes(p.id);
+    const inAuction = gameState.phase === 'auction_bid' || gameState.phase === 'auction_resolve' || gameState.phase === 'auction_counterbuy';
+    const isMe = p.id === gameState.myId;
+
+    const seat = document.createElement('div');
+    let classes = 'player-seat';
+    if (isActive) classes += ' active-turn';
+    if (isMe) classes += ' is-me';
+    if (inAuction && isHighest) classes += ' has-highest-bid';
+    seat.className = classes;
+    seat.style.cssText = `top:${pos.top};left:${pos.left};transform:${pos.tr};--pc:${p.color}60;border-color:${isActive || isHighest ? p.color : '#5a4020'};`;
+    seat.id = `seat-${p.id}`;
+
+    // Bid bubble
+    let bubble = '';
+    if (inAuction && hasPassed && p.id !== gameState.currentPlayerIndex) {
+      bubble = `<div class="bid-bubble pass-bubble">PASS</div>`;
+    } else if (inAuction && gameState.auctionLog) {
+      const lastBid = [...gameState.auctionLog].reverse().find(e => e.playerId === p.id && !e.pass);
+      if (lastBid && p.id !== gameState.currentPlayerIndex) {
+        bubble = `<div class="bid-bubble bid-amount-bubble">${coinStr(lastBid.amount)}</div>`;
+      }
+    }
+
+    const turnInd = isActive ? `<div class="turn-indicator" style="background:${p.color};color:#000;">⭐ Turn</div>` : '';
+
+    // Money: only show mine
+    const moneyHTML = isMe
+      ? `<span class="seat-money">${coinStr(p.money)}</span>`
+      : `<span class="seat-money-hidden">💰 ???</span>`;
+
+    // Animals
+    let animalsHTML = '';
+    const entries = Object.entries(p.animals);
+    if (entries.length === 0) {
+      animalsHTML = '<span class="no-animals">No animals</span>';
+    } else {
+      animalsHTML = entries.map(([name, count]) => {
+        const a = getAnimal(name);
+        return `<div class="animal-chip ${count === 4 ? 'complete-set' : ''}">
+          ${a ? a.emoji : '?'}<span class="animal-chip-count">${count}</span>
+        </div>`;
+      }).join('');
+    }
+
+    // Highest bid tag
+    let highestTag = '';
+    if (inAuction && isHighest) {
+      highestTag = `<div class="highest-bid-tag" style="background:linear-gradient(180deg,${p.color},${p.color}dd);">🔨 ${coinStr(gameState.highestBid)}</div>`;
+    }
+
+    seat.innerHTML = `
+      ${bubble}
+      <div class="seat-header">
+        <span class="seat-avatar">${p.avatar}</span>
+        <span class="seat-name" style="color:${p.color}">${p.name}</span>
+        ${moneyHTML}
+      </div>
+      <div class="seat-animals">${animalsHTML}</div>
+      <div class="seat-score">
+        <span class="score-label">Score:</span>
+        <span class="score-pts">${p.score} pts</span>
+      </div>
+      ${highestTag}
+      ${turnInd}
+    `;
+    table.appendChild(seat);
+  });
+}
+
+// ============================================================
+// HTML GENERATORS
+// ============================================================
+function cardHTML(card) {
+  if (!card) return '';
+  return `<div class="card-revealed">
+    <div class="c-emoji">${card.emoji}</div>
+    <div class="c-name">${card.name}</div>
+    <div class="c-value">${card.value}</div>
+  </div>`;
+}
+
+function pileHTML() {
+  if (!gameState || gameState.deckCount === 0) return `<div class="card-pile" style="opacity:0.3;">Empty</div>`;
+  return `<div class="card-pile">🃏<br>${gameState.deckCount}</div>`;
+}
+
+function fuseHTML() {
+  return `<div class="fuse-container">
+    <span class="fuse-gavel">🔨</span>
+    <div class="fuse-track"><div class="fuse-fill fuse-cool" id="fuse-fill" style="width:100%"><span class="fuse-sparks">✨</span></div></div>
+    <span class="fuse-text" id="fuse-text">3.0s</span>
+  </div>`;
+}
+
+function tradeTimerHTML() {
+  return `<div class="trade-timer-container">
+    <span class="trade-timer-icon">⏱️</span>
+    <div class="trade-timer-bar"><div class="trade-timer-fill timer-safe" id="trade-timer-fill" style="width:100%"></div></div>
+    <span class="trade-timer-text" id="trade-timer-text">1:30</span>
+  </div>`;
+}
+
+function tradeOnlyInfoHTML() {
+  if (!gameState || !gameState.families) return '';
+  const incomplete = gameState.families.filter(f => !f.complete);
+  if (incomplete.length === 0) return '';
+  return `<div class="tradeonly-info">
+    <div class="tradeonly-info-title">🔴 ${incomplete.length} families remaining</div>
+    <div class="tradeonly-families">
+      ${gameState.families.map(f => {
+        const cls = f.complete ? 'family-complete' : 'family-incomplete';
+        const st = f.complete ? '✅' : f.dist.map(d => `${d.player.avatar}×${d.count}`).join(' ');
+        return `<div class="tradeonly-family ${cls}"><span class="tf-emoji">${f.animal.emoji}</span><span class="tf-status">${st}</span></div>`;
+      }).join('')}
+    </div>
+  </div>`;
+}
+
+function paidAnimalDisplayHTML(emoji) {
+  return `<div class="paid-animal-display">
+    <span class="paid-animal-logo">${emoji}</span>
+    <span class="paid-animal-text">Paid for ${emoji}</span>
+  </div>`;
+}
+
+function duelArenaHTML(p1, p2, animal, stake, p1Locked, p2Locked) {
+  const p1Data = getPlayerById(p1.id);
+  const p2Data = getPlayerById(p2.id);
+  const p1c = p1Data ? (p1Data.animals[animal.name] || 0) : 0;
+  const p2c = p2Data ? (p2Data.animals[animal.name] || 0) : 0;
+
+  return `<div class="duel-arena">
+    <div class="duel-title">⚔️ Duel — ${animal.emoji} ${animal.name} (×${stake} each)</div>
+    <div class="duel-fighters">
+      <div class="duel-fighter ${p1Locked ? 'fighter-locked' : ''}" style="border-color:${p1Locked ? '#2ecc71' : p1.color + '40'}">
+        <div class="duel-fighter-avatar">${p1.avatar}</div>
+        <div class="duel-fighter-name" style="color:${p1.color}">${p1.name}</div>
+        <div class="duel-animal-display">
+          <span class="duel-animal-emoji">${animal.emoji}</span>
+          <span class="duel-animal-count">owns ${p1c}</span>
+        </div>
+        <div class="duel-animal-label">Stakes ${stake} card${stake > 1 ? 's' : ''}</div>
+        <div class="duel-lock-status ${p1Locked ? 'locked' : 'waiting'}">
+          ${p1Locked ? '🔒 Locked' : '⏳ Deciding...'}
+        </div>
+      </div>
+      <div class="duel-vs">⚔️</div>
+      <div class="duel-fighter ${p2Locked ? 'fighter-locked' : ''}" style="border-color:${p2Locked ? '#2ecc71' : p2.color + '40'}">
+        <div class="duel-fighter-avatar">${p2.avatar}</div>
+        <div class="duel-fighter-name" style="color:${p2.color}">${p2.name}</div>
+        <div class="duel-animal-display">
+          <span class="duel-animal-emoji">${animal.emoji}</span>
+          <span class="duel-animal-count">owns ${p2c}</span>
+        </div>
+        <div class="duel-animal-label">Stakes ${stake} card${stake > 1 ? 's' : ''}</div>
+        <div class="duel-lock-status ${p2Locked ? 'locked' : 'waiting'}">
+          ${p2Locked ? '🔒 Locked' : '⏳ Deciding...'}
+        </div>
+      </div>
+    </div>
+    <div class="duel-stakes">
+      <div class="duel-stakes-text">🏆 Winner takes ${stake} ${animal.emoji} — Loser gets gold difference!</div>
+    </div>
+  </div>`;
+}
+
+// ============================================================
+// CENTER BOARD RENDERING (Phase-based)
+// ============================================================
+function setCenter(html) {
+  document.getElementById('center-board').innerHTML = html;
+}
+
+function renderCenterBoard() {
+  if (!gameState) return;
+  const s = gameState;
+  const phase = s.phase;
+  const cp = getCurrentPlayer();
+  const me = getMyPlayer();
+  const isMT = isMyTurn();
+
+  switch (phase) {
+    case 'draw':
+      if (isMT) {
+        setCenter(`
+          <div class="center-title">🃏 Your Turn — Round ${s.round}</div>
+          <div class="card-area">${pileHTML()}</div>
+          <button class="btn btn-primary pulse" onclick="doDrawCard()">🃏 Draw Card</button>
+        `);
+      } else {
+        setCenter(`
+          <div class="center-title" style="color:${cp.color}">${cp.avatar} ${cp.name}'s Turn</div>
+          <div class="card-area">${pileHTML()}</div>
+          <div class="center-subtitle">Waiting for draw...</div>
+        `);
+      }
+      break;
+
+    case 'choose_action':
+      if (isMT) {
+        renderChooseAction();
+      } else {
+        setCenter(`
+          <div class="center-title" style="color:${cp.color}">${cp.avatar} ${cp.name}'s Turn</div>
+          <div class="card-area">${pileHTML()}<span class="card-arrow">➡️</span>${cardHTML(s.revealedCard)}</div>
+          <div class="center-subtitle">Choosing action...</div>
+        `);
+      }
+      break;
+
+    case 'auction_bid':
+      renderAuctionUI();
+      break;
+
+    case 'auction_counterbuy':
+      renderCounterBuy();
+      break;
+
+    case 'auction_resolve':
+      // Handled by auction-result event
+      break;
+
+    case 'trade_target':
+      if (isMT) {
+        renderTradeTargetSelection();
+      } else {
+        setCenter(`
+          <div class="center-title">${cp.avatar} ${cp.name} is choosing a duel target...</div>
+          <div class="card-area">${cardHTML(s.revealedCard)}</div>
+        `);
+      }
+      break;
+
+    case 'stake_selection':
+      if (isMT) {
+        renderStakeSelection();
+      } else {
+        setCenter(`
+          <div class="center-title">${cp.avatar} ${cp.name} is choosing stakes...</div>
+          <div class="card-area">${cardHTML(s.revealedCard)}</div>
+        `);
+      }
+      break;
+
+    case 'trade_offer':
+      renderDuelUI();
+      break;
+
+    case 'trade_resolve':
+      // Handled by duel-result event
+      break;
+
+    case 'trade_only_target':
+      if (isMT) {
+        renderTradeOnlyTargetSelection();
+      } else {
+        setCenter(`
+          <div class="center-title">${cp.avatar} choosing duel target...</div>
+          ${tradeOnlyInfoHTML()}
+        `);
+      }
+      break;
+
+    case 'game_over':
+      // Handled by game-over event
+      break;
+
+    default:
+      setCenter(`<div class="center-title">Waiting...</div>`);
+  }
+}
+
+// ============================================================
+// PHASE RENDERERS
+// ============================================================
+function renderChooseAction() {
+  const s = gameState;
+  const card = s.revealedCard;
+
+  // Check if duel is available (we have the card and someone else does too)
+  const me = getMyPlayer();
+  const myCount = me.animals[card.name] || 0;
+  const canDuel = myCount >= 1 && s.players.some(p => p.id !== me.id && (p.animals[card.name] || 0) >= 1);
+
+  setCenter(`
+    <div class="center-title">You drew:</div>
+    <div class="card-area">${pileHTML()}<span class="card-arrow">➡️</span>${cardHTML(card)}</div>
+    <div class="center-subtitle">Choose your action:</div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;">
+      <button class="btn btn-primary" onclick="doChooseAction('auction')">🔨 Auction</button>
+      <button class="btn btn-success" onclick="doChooseAction('duel')" ${canDuel ? '' : 'disabled'}>⚔️ Duel</button>
+    </div>
+    ${!canDuel ? '<div class="center-subtitle" style="font-size:0.75em;margin-top:3px;">🚫 Duel unavailable</div>' : ''}
+  `);
+}
+
+function renderAuctionUI() {
+  const s = gameState;
+  const me = getMyPlayer();
+  const cp = getCurrentPlayer();
+  const isAuctioneer = cp.id === me.id;
+  const hasPassed = s.passedPlayers.includes(me.id);
+  const minBid = s.highestBid + 10;
+  const canBid = !isAuctioneer && !hasPassed && me.money >= minBid;
+
+  let bidLogHTML = '';
+  if (s.auctionLog && s.auctionLog.length > 0) {
+    bidLogHTML = `<div class="auction-live"><div class="auction-bids-list" id="auction-bids-list">
+      ${s.auctionLog.map(e => {
+        const p = getPlayerById(e.playerId);
+        if (!p) return '';
+        if (e.pass) return `<div class="auction-bid-entry is-pass">${p.avatar} ${p.name} — PASS</div>`;
+        const isH = s.highestBidder && s.highestBidder.id === e.playerId && e.amount === s.highestBid;
+        return `<div class="auction-bid-entry ${isH ? 'is-highest' : ''}" style="${isH ? 'color:' + p.color : ''}">${p.avatar} ${p.name} — ${coinStr(e.amount)}</div>`;
+      }).join('')}
+    </div></div>`;
+  }
+
+  let highestHTML = '';
+  if (s.highestBid > 0 && s.highestBidder) {
+    highestHTML = `<div class="current-highest" style="color:${s.highestBidder.color}">🔨 ${s.highestBidder.avatar} ${coinStr(s.highestBid)}</div>`;
+  } else {
+    highestHTML = `<div class="current-highest" style="color:#DEB887;">No bids yet...</div>`;
+  }
+
+  let controlsHTML = '';
+  if (isAuctioneer) {
+    controlsHTML = `<div class="center-subtitle">You're the auctioneer. Waiting for bids...</div>`;
+  } else if (hasPassed) {
+    controlsHTML = `<div class="center-subtitle">You passed. Waiting...</div>`;
+  } else if (canBid) {
+    controlsHTML = `<div class="bid-controls">
+      <div class="center-subtitle" style="font-size:0.8em;">Your gold: <strong>${coinStr(me.money)}</strong></div>
+      <div class="bid-quick-btns">
+        ${BID_INCREMENTS.map(n => {
+          const nb = s.highestBid + n;
+          const dis = nb > me.money || nb < minBid;
+          return `<button class="btn btn-bid" onclick="doAuctionBid(${n})" ${dis ? 'disabled' : ''}>+${n}</button>`;
+        }).join('')}
+      </div>
+      <div class="bid-actions"><button class="btn btn-secondary" onclick="doAuctionPass()">👋 Pass</button></div>
+    </div>`;
+  } else if (!isAuctioneer && me.money < minBid) {
+    controlsHTML = `<div class="center-subtitle">Not enough gold!<br><button class="btn btn-secondary" onclick="doAuctionPass()">👋 Pass</button></div>`;
+  }
+
+  setCenter(`
+    <div class="center-title">🔨 ${s.revealedCard.emoji} ${s.revealedCard.name} (${s.revealedCard.value})</div>
+    <div class="card-area">${cardHTML(s.revealedCard)}</div>
+    ${fuseHTML()}${highestHTML}${bidLogHTML}${controlsHTML}
+  `);
+
+  const listEl = document.getElementById('auction-bids-list');
+  if (listEl) listEl.scrollTop = listEl.scrollHeight;
+}
+
+function renderCounterBuy() {
+  const s = gameState;
+  const me = getMyPlayer();
+  const cp = getCurrentPlayer();
+  const isAuctioneer = cp.id === me.id;
+  const winner = s.highestBidder;
+  const amt = s.highestBid;
+  const card = s.revealedCard;
+
+  if (isAuctioneer) {
+    const canAfford = me.money >= amt;
+    setCenter(`
+      <div class="center-title">🔨 Auction Complete!</div>
+      <div class="card-area">${cardHTML(card)}</div>
+      <div class="center-subtitle">
+        <span style="color:${winner.color}">${winner.avatar} ${winner.name}</span> wins with ${coinStr(amt)}
+      </div>
+      ${paidAnimalDisplayHTML(card.emoji)}
+      <div class="counterbuy-panel">
+        <div class="counterbuy-title">💰 Counter-Buy?</div>
+        <div class="counterbuy-desc">
+          Pay ${coinStr(amt)} to <strong>keep ${card.emoji} ${card.name} yourself!</strong><br>
+          ${winner.avatar} ${winner.name} will receive ${coinStr(amt)} instead.
+        </div>
+        <div class="counterbuy-actions">
+          <button class="btn btn-counter" onclick="doCounterBuy()" ${canAfford ? '' : 'disabled'}>
+            💰 Buy for ${coinStr(amt)}
+          </button>
+          <button class="btn btn-earn" onclick="doEarnCash()">
+            💵 Earn ${coinStr(amt)}
+          </button>
+        </div>
+        ${!canAfford ? '<div class="center-subtitle" style="font-size:0.75em;color:#e74c3c;margin-top:4px;">Not enough gold!</div>' : ''}
+      </div>
+    `);
+  } else {
+    setCenter(`
+      <div class="center-title">🔨 Auction Complete!</div>
+      <div class="card-area">${cardHTML(card)}</div>
+      ${paidAnimalDisplayHTML(card.emoji)}
+      <div class="center-subtitle">
+        <span style="color:${winner.color}">${winner.avatar} ${winner.name}</span> bid ${coinStr(amt)}<br>
+        Waiting for ${cp.avatar} ${cp.name} to decide...
+      </div>
+    `);
+  }
+}
+
+function renderTradeTargetSelection() {
+  const s = gameState;
+  const me = getMyPlayer();
+  const card = s.revealedCard;
+  const targets = s.players.filter(p => p.id !== me.id && (p.animals[card.name] || 0) >= 1);
+
+  setCenter(`
+    <div class="center-title">⚔️ Duel — ${card.emoji} ${card.name}</div>
+    <div class="card-area">${cardHTML(card)}</div>
+    <div class="center-subtitle">Pick an opponent:</div>
+    <div class="target-grid">
+      ${targets.map(t => `
+        <button class="target-btn" onclick="doSelectDuelTarget(${t.id})">
+          <span style="color:${t.color}">${t.avatar} ${t.name}</span><br>
+          <small>${card.emoji} ×${t.animals[card.name] || 0}</small>
+        </button>
+      `).join('')}
+    </div>
+  `);
+}
+
+function renderStakeSelection() {
+  const s = gameState;
+  const me = getMyPlayer();
+  const target = s.tradeTarget;
+  const card = s.revealedCard;
+  const myCount = me.animals[card.name] || 0;
+  const targetPlayer = getPlayerById(target.id);
+  const targetCount = targetPlayer ? (targetPlayer.animals[card.name] || 0) : 0;
+  const maxStake = Math.min(myCount, targetCount);
+
+  duelStakeCount = 1;
+
+  setCenter(`
+    <div class="center-title">⚔️ Choose Stakes</div>
+    <div class="center-subtitle">
+      You have ${card.emoji}×${myCount} — 
+      <span style="color:${target.color}">${target.avatar} ${target.name}</span> has ${card.emoji}×${targetCount}
+    </div>
+    <div class="center-subtitle">How many ${card.emoji} cards do each of you stake?</div>
+    <div class="stake-selector" id="stake-selector">
+      ${Array.from({ length: maxStake }, (_, i) => i + 1).map(n =>
+        `<button class="stake-btn ${n === 1 ? 'selected' : ''}" onclick="pickStake(${n})">${card.emoji}×${n}</button>`
+      ).join('')}
+    </div>
+    <button class="btn btn-primary" onclick="doConfirmStake()">Confirm ⚔️</button>
+  `);
+}
+
+function pickStake(n) {
+  duelStakeCount = n;
+  document.querySelectorAll('.stake-btn').forEach((btn, i) => {
+    btn.classList.toggle('selected', i + 1 === n);
+  });
+}
+
+function renderDuelUI() {
+  const s = gameState;
+  const me = getMyPlayer();
+  const cp = getCurrentPlayer();
+  const target = s.tradeTarget;
+  const card = s.revealedCard;
+
+  const amInDuel = me.id === cp.id || me.id === target.id;
+  const myLocked = !!s.tradeLocks[me.id];
+  const p1Locked = !!s.tradeLocks[cp.id];
+  const p2Locked = !!s.tradeLocks[target.id];
+
+  let controlsHTML = '';
+  if (amInDuel) {
+    if (myLocked) {
+      const otherLocked = (me.id === cp.id) ? p2Locked : p1Locked;
+      controlsHTML = `<div class="center-subtitle" style="color:#2ecc71;">
+        🔒 Locked at <strong>${coinStr(currentBidValue)}</strong><br>
+        ${otherLocked ? 'Both locked! Revealing...' : 'Waiting for opponent...'}
+      </div>`;
+    } else {
+      controlsHTML = `<div class="bid-controls">
+        <div class="bid-amount-display">Offer: <span id="bid-display">${coinStr(currentBidValue)}</span></div>
+        <div class="bid-quick-btns">
+          ${BID_INCREMENTS.map(n => {
+            const dis = (currentBidValue + n) > me.money;
+            return `<button class="btn btn-bid" onclick="adjustDuelOffer(${n})" ${dis ? 'disabled' : ''}>+${n}</button>`;
+          }).join('')}
+        </div>
+        <div class="bid-quick-btns" style="margin-top:2px;">
+          <button class="btn btn-bid" onclick="setDuelOffer(0)" style="font-size:0.8em;">${coinStr(0)} Bluff!</button>
+          <button class="btn btn-bid" onclick="setDuelOffer(${Math.floor(me.money / 2)})" style="font-size:0.8em;">Half</button>
+          <button class="btn btn-bid" onclick="setDuelOffer(${me.money})" style="font-size:0.8em;">All-in</button>
+        </div>
+        <div style="margin-top:4px;">
+          <button class="btn btn-lock" onclick="doLockIn()">🔒 LOCK IN!</button>
+        </div>
+        <div class="center-subtitle" style="font-size:0.75em;margin-top:2px;">Gold: <strong>${coinStr(me.money)}</strong></div>
+      </div>`;
+    }
+  } else {
+    controlsHTML = `<div class="center-subtitle">⚔️ Watching the duel...</div>`;
+  }
+
+  setCenter(`
+    <div class="center-title">⚔️ Duel!</div>
+    ${duelArenaHTML(cp, target, card, s.duelStakeCount, p1Locked, p2Locked)}
+    ${tradeTimerHTML()}
+    ${controlsHTML}
+  `);
+}
+
+function renderTradeOnlyHuman() {
+  const s = gameState;
+  const me = getMyPlayer();
+
+  // Find animals I can trade
+  const myAnimals = Object.entries(me.animals).filter(([name, count]) => {
+    if (count < 1) return false;
+    return s.players.some(p => p.id !== me.id && (p.animals[name] || 0) >= 1);
+  });
+
+  if (myAnimals.length === 0) {
+    setCenter(`
+      <div class="center-title">⚔️ Trade-Only — Your Turn</div>
+      ${tradeOnlyInfoHTML()}
+      <div class="center-subtitle">No trades available for you. Skipping...</div>
+    `);
+    setTimeout(() => socket.emit('next-turn'), 800);
+    return;
+  }
+
+  const byAnimal = {};
+  myAnimals.forEach(([name, count]) => {
+    const animal = getAnimal(name);
+    if (!animal) return;
+    const targets = s.players.filter(p => p.id !== me.id && (p.animals[name] || 0) >= 1);
+    byAnimal[name] = { animal, count, targets };
+  });
+
+  setCenter(`
+    <div class="center-title">⚔️ Trade-Only — Your Turn</div>
+    ${tradeOnlyInfoHTML()}
+    <div class="center-subtitle">Choose an animal to duel for:</div>
+    <div class="target-grid">
+      ${Object.values(byAnimal).map(ac => `
+        <button class="target-btn" onclick="doTradeOnlyPickAnimal('${ac.animal.name}')">
+          <div style="font-size:1.3em;">${ac.animal.emoji}</div>
+          ${ac.animal.name} (×${ac.count})<br>
+          <small>${ac.targets.length} opponent${ac.targets.length > 1 ? 's' : ''}</small>
+        </button>
+      `).join('')}
+    </div>
+  `);
+}
+
+function renderTradeOnlyTargetSelection() {
+  const s = gameState;
+  const me = getMyPlayer();
+  const card = s.revealedCard;
+  const targets = s.players.filter(p => p.id !== me.id && (p.animals[card.name] || 0) >= 1);
+
+  setCenter(`
+    <div class="center-title">⚔️ Duel for ${card.emoji} ${card.name}</div>
+    <div class="center-subtitle">Pick opponent:</div>
+    <div class="target-grid">
+      ${targets.map(t => `
+        <button class="target-btn" onclick="doTradeOnlyPickTarget(${t.id})">
+          <span style="color:${t.color}">${t.avatar} ${t.name}</span><br>
+          <small>${card.emoji} ×${t.animals[card.name] || 0}</small>
+        </button>
+      `).join('')}
+    </div>
+  `);
+}
+// ============================================================
+// PLAYER ACTIONS → Server
+// ============================================================
+function doDrawCard() {
+  if (!socket || !isMyTurn()) return;
+  socket.emit('draw-card');
+}
+
+function doChooseAction(action) {
+  if (!socket || !isMyTurn()) return;
+  socket.emit('choose-action', { action });
+}
+
+function doAuctionBid(increment) {
+  if (!socket || !gameState) return;
+  socket.emit('auction-bid', { increment });
+}
+
+function doAuctionPass() {
+  if (!socket || !gameState) return;
+  socket.emit('auction-pass');
+}
+
+function doCounterBuy() {
+  if (!socket || !gameState) return;
+  socket.emit('counter-buy');
+}
+
+function doEarnCash() {
+  if (!socket || !gameState) return;
+  socket.emit('decline-counter-buy');
+}
+
+function doNextTurn() {
+  if (!socket) return;
+  socket.emit('next-turn');
+}
+
+function doSelectDuelTarget(targetId) {
+  if (!socket || !isMyTurn()) return;
+  socket.emit('select-duel-target', { targetId });
+}
+
+function doConfirmStake() {
+  if (!socket || !isMyTurn()) return;
+  socket.emit('select-stake', { stake: duelStakeCount });
+}
+
+function adjustDuelOffer(n) {
+  const me = getMyPlayer();
+  if (!me) return;
+  currentBidValue = Math.min(currentBidValue + n, me.money);
+  currentBidValue = Math.floor(currentBidValue / 10) * 10;
+  const el = document.getElementById('bid-display');
+  if (el) el.textContent = coinStr(currentBidValue);
+  updateDuelButtons();
+}
+
+function setDuelOffer(v) {
+  const me = getMyPlayer();
+  if (!me) return;
+  currentBidValue = Math.max(0, Math.min(v, me.money));
+  currentBidValue = Math.floor(currentBidValue / 10) * 10;
+  const el = document.getElementById('bid-display');
+  if (el) el.textContent = coinStr(currentBidValue);
+  updateDuelButtons();
+}
+
+function updateDuelButtons() {
+  const me = getMyPlayer();
+  if (!me) return;
+  document.querySelectorAll('.bid-quick-btns .btn-bid').forEach(btn => {
+    const m = btn.textContent.match(/\+(\d+)/);
+    if (m) btn.disabled = (currentBidValue + parseInt(m[1])) > me.money;
+  });
+}
+
+function doLockIn() {
+  if (!socket || !gameState) return;
+  const me = getMyPlayer();
+  if (!me) return;
+  if (gameState.tradeLocks[me.id]) return;
+  if (currentBidValue > me.money) currentBidValue = me.money;
+  socket.emit('duel-lock-in', { bidAmount: currentBidValue });
+}
+
+function doTradeOnlyPickAnimal(animalName) {
+  if (!socket || !isMyTurn()) return;
+  socket.emit('trade-only-pick-animal', { animalName });
+}
+
+function doTradeOnlyPickTarget(targetId) {
+  if (!socket || !isMyTurn()) return;
+  socket.emit('trade-only-pick-target', { targetId });
+}
+
+function doPlayAgain() {
+  if (!socket) return;
+  socket.emit('play-again');
+}
+
+// ============================================================
+// SERVER EVENT HANDLERS
+// ============================================================
+function onTurnTransition(data) {
+  const p = data.player;
+  const ov = document.createElement('div');
+  ov.className = 'turn-overlay';
+  ov.innerHTML = `<div class="turn-overlay-text" style="color:${p.color}">${p.avatar} ${p.name}'s Turn</div>`;
+  document.body.appendChild(ov);
+  setTimeout(() => ov.remove(), 1200);
+}
+
+function onDonkeyEvent(data) {
+  spawnDonkeyCoinRain();
+
+  const ordSuf = ['st', 'nd', 'rd', 'th'];
+  const ord = data.donkeyNum + (ordSuf[Math.min(data.donkeyNum - 1, 3)]);
+
+  const distHTML = data.distributions.map((d, i) => {
+    const delay = 0.3 + i * 0.15;
+    return `<div class="donkey-dist-entry" style="animation-delay:${delay}s">
+      <span>${d.avatar}</span>
+      <span style="color:${d.color}">${d.name}</span>
+      <span class="dd-arrow">➡️</span>
+      <span class="dd-new">+${coinStr(d.bonus)}</span>
+    </div>`;
+  }).join('');
+
+  const ov = document.createElement('div');
+  ov.className = 'donkey-overlay';
+  ov.innerHTML = `<div class="donkey-panel">
+    <span class="donkey-big-emoji">🫏</span>
+    <div class="donkey-title">🎉 Donkey Payday!</div>
+    <div class="donkey-subtitle">${ord} Donkey drawn!</div>
+    <div class="donkey-bonus">+${coinStr(data.bonus)} each!</div>
+    <div class="donkey-distribution">${distHTML}</div>
+  </div>`;
+  document.body.appendChild(ov);
+
+  const delay = 3000 + data.distributions.length * 250;
+  setTimeout(() => ov.remove(), delay);
+}
+
+function onAuctionResult(data) {
+  const card = data.card;
+
+  if (data.type === 'counter-buy') {
+    const a = data.auctioneer;
+    const w = data.winner;
+    animateCoins(`seat-${a.id}`, `seat-${w.id}`);
+    spawnConfetti();
+
+    setCenter(`
+      <div class="center-title">💰 Counter-Buy!</div>
+      <div class="card-area">${cardHTML(card)}</div>
+      ${paidAnimalDisplayHTML(data.paidAnimalEmoji)}
+      <div class="center-subtitle">
+        <span style="color:${a.color}">${a.avatar} ${a.name}</span> pays ${coinStr(data.amount)} to keep ${card.emoji}!<br>
+        <span style="color:${w.color}">${w.avatar} ${w.name}</span> receives ${coinStr(data.amount)}.
+      </div>
+      <button class="btn btn-primary" onclick="doNextTurn()">Continue ➡️</button>
+    `);
+
+  } else if (data.type === 'won') {
+    const a = data.auctioneer;
+    const w = data.winner;
+    animateCoins(`seat-${w.id}`, `seat-${a.id}`);
+
+    setCenter(`
+      <div class="center-title">🏆 Auction Won!</div>
+      <div class="card-area">${cardHTML(card)}</div>
+      ${paidAnimalDisplayHTML(data.paidAnimalEmoji)}
+      <div class="center-subtitle">
+        <span style="color:${w.color}">${w.avatar} ${w.name}</span> pays ${coinStr(data.amount)}
+        to <span style="color:${a.color}">${a.avatar} ${a.name}</span>
+      </div>
+      <button class="btn btn-primary" onclick="doNextTurn()">Continue ➡️</button>
+    `);
+
+  } else if (data.type === 'no-bids') {
+    const a = data.auctioneer;
+    setCenter(`
+      <div class="center-title">🔨 No Bids!</div>
+      <div class="card-area">${cardHTML(card)}</div>
+      <div class="center-subtitle">${a.avatar} <strong>${a.name}</strong> gets ${card.emoji} free!</div>
+      <button class="btn btn-primary" onclick="doNextTurn()">Continue ➡️</button>
+    `);
+  }
+
+  if (data.setComplete) {
+    setTimeout(() => {
+      const pop = document.createElement('div');
+      pop.className = 'set-complete-popup';
+      pop.innerHTML = `🎉 Complete ${card.emoji} ${card.name} set! 🎉`;
+      document.body.appendChild(pop);
+      setTimeout(() => pop.remove(), 1800);
+      spawnConfetti();
+    }, 500);
+  }
+}
+
+function onDuelResult(data) {
+  const animal = data.animal;
+  const p1 = data.p1;
+  const p2 = data.p2;
+  const winner = data.winner;
+  const loser = data.loser;
+
+  animateCoins(`seat-${winner.id}`, `seat-${loser.id}`);
+
+  setCenter(`
+    <div class="center-title">⚔️ Duel Result!</div>
+    <div class="duel-arena">
+      <div class="duel-title">Result — ${animal.emoji} ${animal.name}</div>
+      <div class="duel-fighters">
+        <div class="duel-fighter ${p1.id === winner.id ? 'fighter-locked' : ''}" style="border-color:${p1.color}60">
+          <div class="duel-fighter-avatar">${p1.avatar}</div>
+          <div class="duel-fighter-name" style="color:${p1.color}">${p1.name}</div>
+          <div class="duel-animal-display">
+            <span class="duel-animal-emoji">${animal.emoji}</span>
+            <span class="duel-animal-count">${p1.id === winner.id ? '+' + data.actualStolen : '-' + data.actualStolen}</span>
+          </div>
+          <div style="font-family:'Fredoka One',cursive;font-size:0.9em;color:${p1.id === winner.id ? '#2ecc71' : '#e74c3c'};margin-top:3px;">
+            Bid ${coinStr(p1.bid)} ${p1.id === winner.id ? '🏆' : ''}<br>
+            <small>${p1.id === winner.id ? `-${coinStr(data.winOffer)}` : `+${coinStr(data.diff)}`}</small>
+          </div>
+        </div>
+        <div class="duel-vs">⚔️</div>
+        <div class="duel-fighter ${p2.id === winner.id ? 'fighter-locked' : ''}" style="border-color:${p2.color}60">
+          <div class="duel-fighter-avatar">${p2.avatar}</div>
+          <div class="duel-fighter-name" style="color:${p2.color}">${p2.name}</div>
+          <div class="duel-animal-display">
+            <span class="duel-animal-emoji">${animal.emoji}</span>
+            <span class="duel-animal-count">${p2.id === winner.id ? '+' + data.actualStolen : '-' + data.actualStolen}</span>
+          </div>
+          <div style="font-family:'Fredoka One',cursive;font-size:0.9em;color:${p2.id === winner.id ? '#2ecc71' : '#e74c3c'};margin-top:3px;">
+            Bid ${coinStr(p2.bid)} ${p2.id === winner.id ? '🏆' : ''}<br>
+            <small>${p2.id === winner.id ? `-${coinStr(data.winOffer)}` : `+${coinStr(data.diff)}`}</small>
+          </div>
+        </div>
+      </div>
+      <div class="duel-stakes">
+        <div class="duel-stakes-text">
+          ${winner.avatar} took ${data.actualStolen} ${animal.emoji} — ${loser.avatar} got +${coinStr(data.diff)}
+          ${data.setComplete ? '<br>🎉 COMPLETE SET!' : ''}
+        </div>
+      </div>
+    </div>
+    <button class="btn btn-primary" onclick="doNextTurn()" style="margin-top:6px;">Continue ➡️</button>
+  `);
+
+  if (data.setComplete) {
+    setTimeout(() => {
+      const pop = document.createElement('div');
+      pop.className = 'set-complete-popup';
+      pop.innerHTML = `🎉 Complete ${animal.emoji} ${animal.name} set! 🎉`;
+      document.body.appendChild(pop);
+      setTimeout(() => pop.remove(), 1800);
+      spawnConfetti();
+    }, 500);
+  }
+
+  // Reset bid value for next duel
+  currentBidValue = 0;
+}
+
+// ============================================================
+// TIMER TICK HANDLERS
+// ============================================================
+function onFuseTick(data) {
+  const bar = document.getElementById('fuse-fill');
+  const text = document.getElementById('fuse-text');
+  if (!bar) return;
+
+  const pct = (data.ms / data.total) * 100;
+  bar.style.width = pct + '%';
+  bar.className = 'fuse-fill';
+  if (pct <= 33) bar.classList.add('fuse-hot');
+  else if (pct <= 66) bar.classList.add('fuse-warm');
+  else bar.classList.add('fuse-cool');
+
+  if (text) text.textContent = (data.ms / 1000).toFixed(1) + 's';
+}
+
+function onTradeTimerTick(data) {
+  const bar = document.getElementById('trade-timer-fill');
+  const text = document.getElementById('trade-timer-text');
+  if (!bar) return;
+
+  const pct = (data.ms / data.total) * 100;
+  bar.style.width = pct + '%';
+  bar.className = 'trade-timer-fill';
+  if (pct <= 20) bar.classList.add('timer-danger');
+  else if (pct <= 50) bar.classList.add('timer-warn');
+  else bar.classList.add('timer-safe');
+
+  if (text) {
+    const s = Math.ceil(data.ms / 1000);
+    text.textContent = `${Math.floor(s / 60)}:${(s % 60).toString().padStart(2, '0')}`;
+  }
+}
+
+// ============================================================
+// GAME OVER
+// ============================================================
+function onGameOver(data) {
+  const scores = data.scores;
+  const families = data.families;
+  const allDone = data.allDone;
+  const w = data.winner;
+
+  spawnConfetti();
+  setTimeout(() => spawnConfetti(), 500);
+
+  const ov = document.createElement('div');
+  ov.className = 'game-over-overlay';
+  ov.innerHTML = `<div class="game-over-panel">
+    <h2>🎉 Game Over!</h2>
+    ${allDone ? '<div style="color:#2ecc71;font-family:Fredoka One,cursive;font-size:0.9em;margin-bottom:6px;">✅ All 10 families completed!</div>' : ''}
+    <div class="winner-text">${w.avatar} ${w.name} wins — ${w.total} pts!</div>
+
+    <!-- Families overview -->
+    <div class="go-section">
+      <div class="go-section-title">👨‍👩‍👧‍👦 Families</div>
+      <div class="go-families-grid">
+        ${families.map(f => {
+          const done = f.complete;
+          return `<span class="go-family ${done ? 'go-fam-done' : ''}" title="${f.animal.name}${done ? ' ✅ ' + f.owner.name : ''}">
+            ${f.animal.emoji}${done ? '✅' : '❌'}
+          </span>`;
+        }).join('')}
+      </div>
+    </div>
+
+    <!-- Per-player detail -->
+    <div class="go-section">
+      <div class="go-section-title">📊 Detailed Scores</div>
+      ${scores.map((s, i) => {
+        const rank = i === 0 ? '🏆' : i === 1 ? '🥈' : i === 2 ? '🥉' : `#${i + 1}`;
+        return `<div class="go-player-block ${i === 0 ? 'go-winner' : ''}">
+          <div class="go-player-header">
+            <span class="go-player-rank">${rank}</span>
+            <span class="go-player-avatar">${s.avatar}</span>
+            <span class="go-player-name" style="color:${s.color}">${s.name}</span>
+            <span class="go-player-total">${s.total} pts</span>
+          </div>
+          <div class="go-animals-row">
+            ${s.animalDetails.length > 0 ? s.animalDetails.map(d =>
+              `<div class="go-animal-chip ${d.isSet ? 'go-complete' : ''}">
+                ${d.animal.emoji}<span class="go-ac-count">×${d.count}</span>
+              </div>`
+            ).join('') : '<span style="color:#666;font-size:0.75em;">No animals</span>'}
+          </div>
+          <div class="go-points-detail">
+            ${s.animalDetails.map(d =>
+              `<div class="pd-line">
+                <span class="pd-label">${d.animal.emoji} ${d.animal.name} ×${d.count}${d.isSet ? ' (×2 SET!)' : ''}</span>
+                <span class="pd-value">+${d.pts}</span>
+              </div>`
+            ).join('')}
+            <div class="pd-line">
+              <span class="pd-label">🪙 Gold remaining</span>
+              <span class="pd-value">+${s.goldPts}</span>
+            </div>
+            <div class="pd-line pd-total">
+              <span class="pd-label"><strong>TOTAL</strong></span>
+              <span class="pd-value"><strong>${s.total} pts</strong></span>
+            </div>
+          </div>
+        </div>`;
+      }).join('')}
+    </div>
+
+    <div style="margin-top:12px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
+      ${isHost ? '<button class="btn btn-primary" onclick="doPlayAgain()">🔄 Play Again</button>' : ''}
+      <button class="btn btn-secondary" onclick="leaveLobby()">🚪 Leave</button>
+    </div>
+  </div>`;
+  document.body.appendChild(ov);
+}
+
+// ============================================================
+// TRADE-ONLY PHASE SPECIAL HANDLING
+// ============================================================
+// When game state arrives in draw phase with deckCount=0, 
+// show trade-only UI for human
+function checkTradeOnlyPhase() {
+  if (!gameState) return;
+  if (gameState.deckCount === 0 && gameState.phase === 'draw' && isMyTurn()) {
+    renderTradeOnlyHuman();
+  }
+}
+
+// Override renderCenterBoard for trade-only
+const originalRenderCenterBoard = renderCenterBoard;
+// We handle trade-only inside renderCenterBoard's draw case already
+// but add extra check
+function enhancedRenderCenterBoard() {
+  if (!gameState) return;
+  
+  // Trade-only phase: when it's my turn and deck is empty
+  if (gameState.deckCount === 0 && 
+      gameState.completedFamilies < ANIMALS.length && 
+      gameState.phase === 'draw' && 
+      isMyTurn()) {
+    renderTradeOnlyHuman();
+    return;
+  }
+
+  // Normal rendering
+  const s = gameState;
+  const phase = s.phase;
+  const cp = getCurrentPlayer();
+  const me = getMyPlayer();
+  const isMT = isMyTurn();
+
+  switch (phase) {
+    case 'draw':
+      if (isMT) {
+        setCenter(`
+          <div class="center-title">🃏 Your Turn — Round ${s.round}</div>
+          <div class="card-area">${pileHTML()}</div>
+          <button class="btn btn-primary pulse" onclick="doDrawCard()">🃏 Draw Card</button>
+        `);
+      } else {
+        if (s.deckCount === 0 && s.completedFamilies < ANIMALS.length) {
+          setCenter(`
+            <div class="center-title" style="color:${cp.color}">${cp.avatar} ${cp.name}'s Turn</div>
+            ${tradeOnlyInfoHTML()}
+            <div class="center-subtitle">Choosing a duel...</div>
+          `);
+        } else {
+          setCenter(`
+            <div class="center-title" style="color:${cp.color}">${cp.avatar} ${cp.name}'s Turn</div>
+            <div class="card-area">${pileHTML()}</div>
+            <div class="center-subtitle">Waiting for draw...</div>
+          `);
+        }
+      }
+      break;
+
+    case 'choose_action':
+      if (isMT) {
+        renderChooseAction();
+      } else {
+        setCenter(`
+          <div class="center-title" style="color:${cp.color}">${cp.avatar} ${cp.name}'s Turn</div>
+          <div class="card-area">${pileHTML()}<span class="card-arrow">➡️</span>${cardHTML(s.revealedCard)}</div>
+          <div class="center-subtitle">Choosing action...</div>
+        `);
+      }
+      break;
+
+    case 'auction_bid':
+      renderAuctionUI();
+      break;
+
+    case 'auction_counterbuy':
+      renderCounterBuy();
+      break;
+
+    case 'auction_resolve':
+      break;
+
+    case 'trade_target':
+      if (isMT) {
+        renderTradeTargetSelection();
+      } else {
+        setCenter(`
+          <div class="center-title">${cp.avatar} ${cp.name} is choosing a duel target...</div>
+          <div class="card-area">${cardHTML(s.revealedCard)}</div>
+        `);
+      }
+      break;
+
+    case 'stake_selection':
+      if (isMT) {
+        renderStakeSelection();
+      } else {
+        setCenter(`
+          <div class="center-title">${cp.avatar} ${cp.name} is choosing stakes...</div>
+          <div class="card-area">${cardHTML(s.revealedCard)}</div>
+        `);
+      }
+      break;
+
+    case 'trade_offer':
+      renderDuelUI();
+      break;
+
+    case 'trade_resolve':
+      break;
+
+    case 'trade_only_target':
+      if (isMT) {
+        renderTradeOnlyTargetSelection();
+      } else {
+        setCenter(`
+          <div class="center-title">${cp.avatar} choosing duel target...</div>
+          ${tradeOnlyInfoHTML()}
+        `);
+      }
+      break;
+
+    case 'game_over':
+      break;
+
+    default:
+      setCenter(`<div class="center-title">Waiting...</div>`);
+  }
+}
+
+// Replace renderCenterBoard
+renderCenterBoard = enhancedRenderCenterBoard;
+
+// ============================================================
+// GAME STATE HANDLER — enhanced
+// ============================================================
+function onGameState(state) {
+  gameState = state;
+  showScreen('game-screen');
+
+  // Reset duel bid when entering new duel
+  if (state.phase === 'trade_offer' && !state.tradeLocks[state.myId]) {
+    // Only reset if we weren't already in a duel
+    if (currentBidValue === undefined) currentBidValue = 0;
+  }
+
+  render();
+  renderCenterBoard();
+}
+
+// ============================================================
+// INITIALIZATION
+// ============================================================
+document.addEventListener('DOMContentLoaded', () => {
+  // Pre-select first avatar and color
+  mySetup.avatar = ALL_AVATARS[0];
+  mySetup.color = PLAYER_COLORS[0];
+});
+</script>
+</body>
+</html>

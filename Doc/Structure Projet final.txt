@@ -1,0 +1,13 @@
+youre-bluffing-online/
+├── server.js                 (serveur Node + Socket.io + logique jeu)
+├── package.json              (dépendances)
+├── .gitignore
+├── render.yaml               (config déploiement Render)
+├── public/
+│   ├── index.html            (client complet)
+│   ├── css/
+│   │   └── style.css         (styles)
+│   └── js/
+│       ├── client.js          (logique client + Socket.io)
+│       ├── ui.js              (rendering, animations)
+│       └── constants.js       (constantes partagées)

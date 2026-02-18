@@ -1,0 +1,12 @@
+┌─────────────┐     Socket.io      ┌──────────────────┐
+│  Joueur A   │ ←──────────────────→│                  │
+│ (navigateur)│                     │   Serveur Node   │
+└─────────────┘                     │                  │
+┌─────────────┐     Socket.io      │  - Game rooms    │
+│  Joueur B   │ ←──────────────────→│  - Game logic    │
+│ (navigateur)│                     │  - Timers        │
+└─────────────┘                     │  - AI players    │
+┌─────────────┐     Socket.io      │  - Anti-triche   │
+│  Joueur C   │ ←──────────────────→│                  │
+│ (navigateur)│                     └──────────────────┘
+└─────────────┘
